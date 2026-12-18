@@ -1564,7 +1564,13 @@ function renderHeader() {
     } else if (state.tab === 'moments') {
         title = '朋友圈'; r = ''; ra = ''; rt = '';
     } else if (state.tab === 'settings') {
-        title = '设置'; sub = '这张卡 ＋ 所有卡通用'; r = ''; ra = ''; rt = '';
+        const active = document.querySelector('#tp-panel .tp-pref-link[aria-current="page"]');
+        title = active ? active.querySelector('strong').firstChild.textContent : '设置';
+        if (active) {
+            l = '‹'; la = 'settings-home'; lt = '返回设置';
+            sub = active.closest('.tp-pref-list').previousElementSibling.textContent.trim();
+        }
+        r = ''; ra = ''; rt = '';
     }
     hl.textContent = l; hl.title = lt; hl.dataset.act = la;
     hr.textContent = r; hr.title = rt; hr.dataset.act = ra; hr.style.visibility = r ? '' : 'hidden';
@@ -1771,7 +1777,23 @@ function openPanel() {
 }
 function closePanel() { const p = document.getElementById('tp-panel'); if (p) p.classList.remove('open'); state.panelOpen = false; closeAllMenus(); }
 function togglePanel() { state.panelOpen ? closePanel() : openPanel(); }
+function showPreference(key = '') {
+    const root = document.querySelector('#tp-panel .tp-pref-root');
+    root.querySelector('.tp-pref-home').hidden = !!key;
+    root.querySelectorAll('.tp-pref-link').forEach(link => {
+        if (link.dataset.pref === key) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    });
+    root.querySelectorAll('.tp-pref-pane').forEach(pane => {
+        pane.hidden = pane.dataset.prefPane !== key;
+        if (!pane.hidden) pane.scrollTop = 0;
+    });
+    root.querySelector('.tp-pref-footer').hidden = !root.dataset.dirty && (!key || key === 'preset');
+    renderHeader();
+}
+
 function switchTab(tab) {
+    if (tab === 'settings' && state.tab === tab) { showPreference(); return; }
     // 已经在聊天页又点了一次「聊天」→ 退回列表（和微信一个手感）
     if (tab === 'chat' && state.tab === 'chat' && state.view !== 'list') { setView('list'); return; }
     state.tab = tab;
@@ -1780,7 +1802,10 @@ function switchTab(tab) {
     closeAllMenus();
     if (tab === 'chat') { setView(state.view === 'cset' ? 'room' : (state.view || 'list')); return; }
     if (tab === 'moments') loadMoments();
-    if (tab === 'settings') applySettings();
+    if (tab === 'settings') {
+        if (!document.querySelector('#tp-panel .tp-pref-root[data-dirty]')) applySettings();
+        showPreference();
+    }
     renderHeader(); applyWallpaper();
 }
 function closeAllMenus() {
@@ -1830,6 +1855,11 @@ function applySettings() {
             : (profs.length
                 ? '总结记忆、生成NPC 会走这个接口，绕开你的预设和聊天历史。聊天回复不受影响，还是走预设。'
                 : '没找到连接配置。在酒馆的 API 连接页建一个 Connection Profile，这里就能选了。');
+    }
+    const prefs = q('.tp-pref-root');
+    if (prefs) {
+        delete prefs.dataset.dirty;
+        q('#tp-save').textContent = '保存设置';
     }
     updateMemStatus(); updateCardStatus();
     renderStickerManager();
@@ -2018,40 +2048,54 @@ function buildPanelHTML() {
             </div>
 
             <div class="tp-page" data-tab="settings">
-              <div class="tp-settings">
-                <div class="tp-hint tp-cs-top">下面分两段：上半段只管当前这张角色卡，下半段所有卡通用。想给某个联系人再单独设，进那个人的聊天 → 右上角 ⋯</div>
-                <div class="tp-mem-divider">🎴 这张卡的设置 · 只影响「<span id="tp-set-cardname">这张卡</span>」</div>
+              <div class="tp-pref-root">
+                <div class="tp-settings tp-pref-home">
+                  <div class="tp-pref-caption">当前角色卡 · <span id="tp-set-cardname"></span></div>
+                  <div class="tp-pref-list">
+                  <button type="button" class="tp-pref-link" data-pref="card" style="--accent:#ffe3ea"><span aria-hidden="true">🌷</span><strong>角色与壁纸<small>TA 的头像、在线状态、旁白和封面</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="preset" style="--accent:#fff0dc"><span aria-hidden="true">💌</span><strong>角色卡预设<small>写入或读回手机设定</small></strong></button>
+                  </div>
+                  <div class="tp-pref-caption">所有卡通用</div>
+                  <div class="tp-pref-list">
+                  <button type="button" class="tp-pref-link" data-pref="look" style="--accent:#eae5ff"><span aria-hidden="true">🎨</span><strong>我的外观<small>我的头像、字体和功能图标</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="sticker" style="--accent:#ffe4ed"><span aria-hidden="true">🐰</span><strong>表情管理<small>添加贴纸、设置 AI 可用的表情</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="story" style="--accent:#def4ee"><span aria-hidden="true">💬</span><strong>正文与聊天<small>消息接管、剧情时间、群聊与私聊</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="memory" style="--accent:#e2efff"><span aria-hidden="true">📖</span><strong>记忆与接口<small>自动总结、世界书和工具接口</small></strong></button>
+                  </div>
+                  <details class="tp-hint"><summary>使用小贴士</summary>单独设置联系人，请进入聊天后点右上角「⋯」。<br>回车发一条（可连发多条），点 ➤ 让 TA 回复。功能卡点一下会填进输入框，改完再发。鼠标悬在消息上出现 ✕ 可删除单条。悬浮球可拖动。</details>
+                </div>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="card" hidden>
                 <div class="tp-set-group"><label class="tp-set-label">TA 的头像链接</label><input class="tp-set-input" id="tp-set-char"></div>
+                <div class="tp-set-group"><label class="tp-set-label">TA 的在线状态</label><input class="tp-set-input" id="tp-set-status" placeholder="在线 / 想你中 / 学习中…"></div>
+                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">默认旁白模式</label><div class="tp-switch" id="tp-set-narr"></div></div></div>
+                  <div class="tp-pref-title">聊天背景</div>
                 <div class="tp-set-group"><label class="tp-set-label">聊天壁纸链接</label><input class="tp-set-input" id="tp-set-wall"></div>
                 <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">壁纸蒙层</label><span class="tp-set-label" style="margin:0;" id="tp-set-dim-v">0%</span></div><input type="range" class="tp-range" id="tp-set-dim" min="0" max="60" step="5">
                   <div class="tp-hint">换了张太花、太暗的壁纸，字看不清就往右拉，给壁纸盖一层白。拖的时候就能看到效果，不用点保存。</div></div>
                 <div class="tp-set-group"><label class="tp-set-label">朋友圈封面链接</label><input class="tp-set-input" id="tp-set-cover"></div>
-                <div class="tp-set-group"><label class="tp-set-label">TA 的在线状态</label><input class="tp-set-input" id="tp-set-status" placeholder="在线 / 想你中 / 学习中…"></div>
-                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">默认旁白模式</label><div class="tp-switch" id="tp-set-narr"></div></div></div>
-                <div class="tp-mem-divider">🌐 所有卡通用</div>
-                <div class="tp-set-group"><label class="tp-set-label">我的头像链接</label><input class="tp-set-input" id="tp-set-user"></div>
-                <div class="tp-set-group"><label class="tp-set-label">字体</label><select class="tp-set-input" id="tp-set-font"><option value="default">默认</option><option value="xiaolai">小赖字体</option><option value="round">圆润</option></select></div>
-                <div class="tp-mem-divider">🎀 功能区图标 · 留空就用自带的</div>
-                ${Object.keys(ACTION_ICONS).map(k => `<div class="tp-set-group tp-ico-row"><span class="tp-ico-prev" data-ico="${k}">${ico(k)}</span><input class="tp-set-input" id="tp-ico-${k}" placeholder="${esc(ACTION_ICON_LABELS[k])} 的图片链接"></div>`).join('')}
-                <div class="tp-mem-divider">🎴 打包进角色卡</div>
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="preset" hidden>
                 <div class="tp-set-group">
                   <div class="tp-mem-status" id="tp-card-status"></div>
                   <button class="tp-mem-btn" id="tp-card-save">把手机设定写进这张卡</button>
                   <button class="tp-mem-btn" id="tp-card-load" style="margin-top:6px;">从卡里读回预设</button>
                 </div>
                 <div class="tp-hint">写进去的是联系人、群聊、头像、壁纸、人设这些「设定」，<b>不含聊天记录</b>，也不含你自己的头像。别人导入这张卡、开一个新聊天时会自动铺上。</div>
-                <div class="tp-mem-divider">📲 和正文联动</div>
-                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">接管正文里的手机消息</label><div class="tp-switch" id="tp-set-pickup"></div></div></div>
-                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">接管后抹掉正文里那段</label><div class="tp-switch" id="tp-set-strip"></div></div></div>
-                <div class="tp-hint">AI 在正文里写 <code>[手机]…[/手机]</code> 的时候，那段会被搬进小手机、正文里抹掉，悬浮球亮红点。没装这个扩展的人不受影响，正文里照旧显示。</div>
-                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">把手机对话实时告诉主线</label><div class="tp-switch" id="tp-set-live"></div></div></div>
-                <div class="tp-set-group"><label class="tp-set-label">告诉主线最近几条</label><input class="tp-set-input" id="tp-set-livecount" type="number" min="1" max="30"></div>
-                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">手机里显示剧情时间</label><div class="tp-switch" id="tp-set-storytime"></div></div></div>
-                <div class="tp-hint">AI 在 <code>[手机|在线|17:25]</code> 里报的时间当基准，之后每发一条自然往前走一两分钟。带日期也认：<code>9/15 17:25</code>。关掉就用你电脑的现实时间。</div>
-                <div class="tp-set-group"><button class="tp-mem-btn" id="tp-time-reset">重排：清掉已有消息的剧情时间</button>
-                  <div class="tp-hint">时间看着乱了就点一下。已有消息先按现实时间显示，等 AI 下次报时间再重新对齐。消息内容不动。</div>
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="look" hidden>
+                <div class="tp-set-group"><label class="tp-set-label">我的头像链接</label><input class="tp-set-input" id="tp-set-user"></div>
+                <div class="tp-set-group"><label class="tp-set-label">字体</label><select class="tp-set-input" id="tp-set-font"><option value="default">默认</option><option value="xiaolai">小赖字体</option><option value="round">圆润</option></select></div>
+                  <div class="tp-pref-title">功能图标 · 留空使用默认图标</div>
+                ${Object.keys(ACTION_ICONS).map(k => `<div class="tp-set-group tp-ico-row"><span class="tp-ico-prev" data-ico="${k}">${ico(k)}</span><input class="tp-set-input" id="tp-ico-${k}" placeholder="${esc(ACTION_ICON_LABELS[k])} 的图片链接"></div>`).join('')}
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="sticker" hidden>
+                <div class="tp-sticker-list" id="tp-sticker-list"></div>
+                <div class="tp-set-group">
+                  <input class="tp-set-input tp-sticker-in" id="tp-sticker-name" placeholder="表情名字，如 抱抱（发送时用 [抱抱]）">
+                  <input class="tp-set-input tp-sticker-in" id="tp-sticker-url" placeholder="图片链接 https://…">
+                  <button class="tp-mem-btn" id="tp-sticker-add">＋ 添加表情</button>
                 </div>
-                <div class="tp-hint">开着的话，你在手机上说的话不用等总结，主线立刻就知道，TA 在正文里能直接接上。</div>
+                  <div class="tp-pref-title">回复设置</div>
                 <div class="tp-set-group"><label class="tp-set-label">告诉 AI 有哪些表情</label>
                   <select class="tp-set-input" id="tp-set-tellstickers">
                     <option value="all">全部（内置 + 我加的）</option>
@@ -2060,10 +2104,29 @@ function buildPanelHTML() {
                   </select>
                 </div>
                 <div class="tp-hint">不说的话 TA 只能瞎编表情名。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="story" hidden>
+                  <div class="tp-pref-title">正文消息</div>
+                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">接管正文里的手机消息</label><div class="tp-switch" id="tp-set-pickup"></div></div></div>
+                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">接管后抹掉正文里那段</label><div class="tp-switch" id="tp-set-strip"></div></div></div>
+                <div class="tp-hint">AI 在正文里写 <code>[手机]…[/手机]</code> 的时候，那段会被搬进小手机、正文里抹掉，悬浮球亮红点。没装这个扩展的人不受影响，正文里照旧显示。</div>
+                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">把手机对话实时告诉主线</label><div class="tp-switch" id="tp-set-live"></div></div></div>
+                <div class="tp-set-group"><label class="tp-set-label">告诉主线最近几条</label><input class="tp-set-input" id="tp-set-livecount" type="number" min="1" max="30"></div>
+                <div class="tp-hint">开着的话，你在手机上说的话不用等总结，主线立刻就知道，TA 在正文里能直接接上。</div>
+                  <div class="tp-pref-title">剧情时间</div>
+                <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">手机里显示剧情时间</label><div class="tp-switch" id="tp-set-storytime"></div></div></div>
+                <div class="tp-hint">AI 在 <code>[手机|在线|17:25]</code> 里报的时间当基准，之后每发一条自然往前走一两分钟。带日期也认：<code>9/15 17:25</code>。关掉就用你电脑的现实时间。</div>
+                <div class="tp-set-group"><button class="tp-mem-btn" id="tp-time-reset">重排：清掉已有消息的剧情时间</button>
+                  <div class="tp-hint">时间看着乱了就点一下。已有消息先按现实时间显示，等 AI 下次报时间再重新对齐。消息内容不动。</div>
+                </div>
+                  <div class="tp-pref-title">群聊与私聊</div>
                 <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">群聊和私聊互相记得</label><div class="tp-switch" id="tp-set-cross"></div></div></div>
                 <div class="tp-set-group"><label class="tp-set-label">互相带过去几条</label><input class="tp-set-input" id="tp-set-crosscount" type="number" min="1" max="20"></div>
                 <div class="tp-hint">开着的话：拉群之前和 NPC 私聊过什么，群里的人记得；私聊时 TA 也记得群里发生的事。私聊内容会标明「只有当事人知道」，避免别人乱提。</div>
-                <div class="tp-mem-divider">📱 记忆回流 · 让主线知道手机聊了啥</div>
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="memory" hidden>
+                  <div class="tp-pref-title">记忆回流</div>
+                <div class="tp-hint">记忆回流只统计和主角色的那条聊天，NPC 的私聊不会写进主线。</div>
                 <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">开启记忆回流</label><div class="tp-switch" id="tp-set-mem"></div></div></div>
                 <div class="tp-set-group"><label class="tp-set-label">回流到哪本世界书</label><select class="tp-set-input" id="tp-set-memtarget"><option value="chat">本轮聊天专属（推荐）</option><option value="char">角色主世界书</option></select></div>
                 <div class="tp-set-group"><label class="tp-set-label">每聊几条自动总结一次</label><input class="tp-set-input" id="tp-set-memevery" type="number" min="2" max="50"></div>
@@ -2072,20 +2135,13 @@ function buildPanelHTML() {
                   <button class="tp-mem-btn" id="tp-mem-now">立即总结并回流</button>
                   <button class="tp-mem-btn tp-danger" id="tp-mem-clear" style="margin-top:6px;">清空手机记忆</button>
                 </div>
+                  <div class="tp-pref-title">工具接口</div>
                 <div class="tp-set-group"><label class="tp-set-label">工具调用走哪个接口</label>
                   <select class="tp-set-input" id="tp-set-utilprofile"></select>
                   <div class="tp-hint" id="tp-util-hint"></div>
                 </div>
-                <div class="tp-hint">记忆回流只统计和主角色的那条聊天，NPC 的私聊不会写进主线。</div>
-                <div class="tp-mem-divider">🐰 我的表情 · 自己加贴纸</div>
-                <div class="tp-sticker-list" id="tp-sticker-list"></div>
-                <div class="tp-set-group">
-                  <input class="tp-set-input tp-sticker-in" id="tp-sticker-name" placeholder="表情名字，如 抱抱（发送时用 [抱抱]）">
-                  <input class="tp-set-input tp-sticker-in" id="tp-sticker-url" placeholder="图片链接 https://…">
-                  <button class="tp-mem-btn" id="tp-sticker-add">＋ 添加表情</button>
-                </div>
-                <button class="tp-save-btn" id="tp-save">保存设置</button>
-                <div class="tp-hint">回车发一条（可连发多条），点 ➤ 让 TA 回复。功能卡点一下会填进输入框，改完再发。鼠标悬在消息上出现 ✕ 可删除单条。悬浮球可拖动。</div>
+                </section>
+                <div class="tp-pref-footer" hidden><button type="button" class="tp-save-btn" id="tp-save">保存设置</button></div>
               </div>
             </div>
 
@@ -2115,6 +2171,7 @@ function bindEvents() {
     const headerAct = act => {
         if (act === 'close') closePanel();
         else if (act === 'new-npc') openAddSheet();
+        else if (act === 'settings-home') showPreference();
         else if (act === 'back-list') setView('list');
         else if (act === 'back-room') setView('room');
         else if (act === 'cset') setView('cset');
@@ -2155,8 +2212,23 @@ function bindEvents() {
     document.getElementById('tp-send').addEventListener('click', async () => { const t = input.value.trim(); if (t) { pushUser(t); input.value = ''; } await askReply(); });
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = input.value.trim(); if (t) { pushUser(t); input.value = ''; } } });
     panel.querySelectorAll('.tp-nav-item').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.tab)));
-    document.getElementById('tp-save').addEventListener('click', saveFromForm);
-    document.getElementById('tp-set-narr').addEventListener('click', function () { const pc = charSet(); pc.narration = !sv('narration'); this.classList.toggle('on', !!pc.narration); saveSettings(); applySettings(); });
+    const prefs = panel.querySelector('.tp-pref-root');
+    prefs.querySelectorAll('.tp-pref-link').forEach(link => {
+        link.addEventListener('click', () => showPreference(link.dataset.pref));
+    });
+    prefs.addEventListener('input', e => {
+        if (e.target.matches('.tp-set-input:not(.tp-sticker-in)')) {
+            prefs.dataset.dirty = '1';
+            prefs.querySelector('#tp-save').textContent = '保存全部更改';
+        }
+    });
+    prefs.querySelector('#tp-save').addEventListener('click', () => {
+        saveFromForm();
+        delete prefs.dataset.dirty;
+        prefs.querySelector('#tp-save').textContent = '保存设置';
+        showPreference();
+    });
+    document.getElementById('tp-set-narr').addEventListener('click', function () { const pc = charSet(); pc.narration = !sv('narration'); this.classList.toggle('on', !!pc.narration); saveSettings(); });
     document.getElementById('tp-set-dim').addEventListener('input', function () {
         const d = normDim(this.value) || 0; charSet().wallDim = d;
         const v = document.getElementById('tp-set-dim-v'); if (v) v.textContent = d + '%';
