@@ -3,13 +3,9 @@
    v0.15.12
    ============================================================ */
 
-@font-face {
-    font-family: 'XiaoLai';
-    src: url('https://s3plus.meituan.net/opapisdk/op_ticket_885190757_1759033987769_qdqqd_vyi3iv.ttf') format('truetype');
-    font-display: swap;
-}
+@import url("https://cn-font.claude-code-best.win/packages/xiaolai/dist/Xiaolai/result.css");
 
-.tp-root .reply-btn { flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 15px; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #fff; font-size: 12px; font-weight: bold; font-family: 'XiaoLai', sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 6px rgba(255,154,158,0.4); white-space: nowrap; }
+.tp-root .reply-btn { flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 15px; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #fff; font-size: 12px; font-weight: bold; font-family: 'Xiaolai SC', sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 6px rgba(255,154,158,0.4); white-space: nowrap; }
 
 .tp-root .transfer-card-preview { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(255, 154, 158, 0.3); box-shadow: 0 4px 10px rgba(255, 154, 158, 0.15); }
 .tp-root .transfer-icon-box { width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; flex-shrink: 0; box-shadow: 0 2px 6px rgba(255, 154, 158, 0.4); }
@@ -18,8 +14,8 @@
 .tp-root .transfer-card-preview.status-returned .transfer-icon-box { background: #F5F5F5; color: #BDBDBD; box-shadow: none; text-decoration: line-through; }
 .tp-root .transfer-card-preview.status-returned .transfer-status { background: rgba(255, 107, 107, 0.1); color: #FF6B6B; }
 .tp-root .transfer-info { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-.tp-root .transfer-title { font-family: 'XiaoLai', sans-serif; font-size: 13px; font-weight: 600; color: #7F7F7F; }
-.tp-root .transfer-amount { font-family: 'XiaoLai', sans-serif; font-size: 15px; color: #FF6B6B; font-weight: bold; margin-top: 2px; }
+.tp-root .transfer-title { font-family: 'Xiaolai SC', sans-serif; font-size: 13px; font-weight: 600; color: #7F7F7F; }
+.tp-root .transfer-amount { font-family: 'Xiaolai SC', sans-serif; font-size: 15px; color: #FF6B6B; font-weight: bold; margin-top: 2px; }
 .tp-root .transfer-desc { font-size: 10px; color: #999; margin-top: 2px; }
 .tp-root .transfer-status { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: rgba(255, 107, 107, 0.1); color: #FF6B6B; }
 
@@ -147,7 +143,7 @@
 .tp-root .blur-overlay::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(1px); }
 .tp-root .header-content { position: relative; z-index: 2; height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
 .tp-root .header-mid { flex: 1; min-width: 0; padding: 0 6px; }
-.tp-root .contact-name { font-family: 'XiaoLai', cursive; font-size: 16px; font-weight: 700; color: #6C7275; text-align: center; text-shadow: 0 1px 1px rgba(255,255,255,0.8); }
+.tp-root .contact-name { font-family: 'Xiaolai SC', cursive; font-size: 16px; font-weight: 700; color: #6C7275; text-align: center; text-shadow: 0 1px 1px rgba(255,255,255,0.8); }
 .tp-root .contact-status { font-size: 9px; color: #2E7D32; text-align: center; margin-top: 2px; }
 .tp-root .header-btn { font-size: 20px; color: #6C7275; cursor: pointer; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: background 0.15s; }
 .tp-root .header-btn:hover { background: rgba(255,255,255,0.5); }
@@ -168,7 +164,7 @@
 .tp-root .action-img-btn img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; border-radius: 7px; }
 .tp-root .tp-ico-svg { width: 22px; height: 22px; color: #ff8fab; }
 .tp-root .input-wrapper { display: flex; gap: 7px; align-items: center; }
-.tp-root .input-box { font-family: 'XiaoLai', cursive; flex: 1; background: rgba(255, 255, 255, 0.8); height: 32px; border-radius: 8px; padding: 0 11px; font-size: 13px; color: #555; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); border: 1px solid rgba(255,255,255,0.6); outline: none; box-sizing: border-box; }
+.tp-root .input-box { font-family: 'Xiaolai SC', cursive; flex: 1; background: rgba(255, 255, 255, 0.8); height: 32px; border-radius: 8px; padding: 0 11px; font-size: 13px; color: #555; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); border: 1px solid rgba(255,255,255,0.6); outline: none; box-sizing: border-box; }
 .tp-root .send-img-btn { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 6px rgba(255,154,158,0.4); background: linear-gradient(135deg,#ff9a9e,#fecfef); color: #fff; font-size: 15px; flex-shrink: 0; }
 .tp-root .send-img-btn:active { transform: scale(0.94); }
 
@@ -185,7 +181,7 @@
 .tp-root .tp-emoji-drawer.open { display: flex; animation: tp-slideUp 0.2s ease-out; }
 @keyframes tp-slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .tp-root .tp-emoji-drawer .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-shrink: 0; }
-.tp-root .tp-emoji-drawer .hd .t { font-family: 'XiaoLai', sans-serif; font-size: 12px; color: #8a7f82; }
+.tp-root .tp-emoji-drawer .hd .t { font-family: 'Xiaolai SC', sans-serif; font-size: 12px; color: #8a7f82; }
 .tp-root .tp-emoji-drawer .hd .x { cursor: pointer; color: #b0a5a8; font-size: 16px; }
 .tp-root .tp-emoji-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 54px; gap: 8px; align-content: start; scrollbar-width: none; }
 .tp-root .tp-emoji-grid::-webkit-scrollbar { display: none; }
@@ -195,7 +191,7 @@
 
 /* 底部导航 */
 .tp-root .tp-nav { display: flex; position: relative; z-index: 30; flex-shrink: 0; background: rgba(255,255,255,0.6); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,0.5); }
-.tp-root .tp-nav-item { flex: 1; text-align: center; padding: 7px 0 9px 0; font-family: 'XiaoLai', sans-serif; font-size: 11px; color: #b0a5a8; cursor: pointer; }
+.tp-root .tp-nav-item { flex: 1; text-align: center; padding: 7px 0 9px 0; font-family: 'Xiaolai SC', sans-serif; font-size: 11px; color: #b0a5a8; cursor: pointer; }
 .tp-root .tp-nav-item .tp-nav-ico { font-size: 16px; display: block; margin-bottom: 2px; }
 .tp-root .tp-nav-item.active { color: #ff8fab; }
 
@@ -210,19 +206,19 @@
 .tp-root input[type="range"].tp-range::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255,143,171,0.35); }
 .tp-root .tp-settings::-webkit-scrollbar { display: none; }
 .tp-root .tp-set-group { margin-bottom: 15px; }
-.tp-root .tp-set-label { font-family: 'XiaoLai', sans-serif; font-size: 12px; color: #8a7f82; margin-bottom: 6px; display: block; }
-.tp-root .tp-set-input { width: 100%; height: 34px; border-radius: 9px; border: 1px solid rgba(255,143,171,0.4); padding: 0 10px; font-size: 12px; color: #555; box-sizing: border-box; background: rgba(255,255,255,0.85); outline: none; font-family: 'XiaoLai', cursive; }
+.tp-root .tp-set-label { font-family: 'Xiaolai SC', sans-serif; font-size: 12px; color: #8a7f82; margin-bottom: 6px; display: block; }
+.tp-root .tp-set-input { width: 100%; height: 34px; border-radius: 9px; border: 1px solid rgba(255,143,171,0.4); padding: 0 10px; font-size: 12px; color: #555; box-sizing: border-box; background: rgba(255,255,255,0.85); outline: none; font-family: 'Xiaolai SC', cursive; }
 .tp-root .tp-set-input:focus { border-color: #ff8fab; }
 .tp-root .tp-set-row { display: flex; align-items: center; justify-content: space-between; }
 .tp-root .tp-switch { width: 44px; height: 24px; border-radius: 12px; background: #e0d7da; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
 .tp-root .tp-switch.on { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
 .tp-root .tp-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: left 0.2s; }
 .tp-root .tp-switch.on::after { left: 22px; }
-.tp-root .tp-save-btn { width: 100%; height: 36px; border-radius: 18px; border: none; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #fff; font-family: 'XiaoLai', sans-serif; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(255,154,158,0.35); margin-top: 4px; }
+.tp-root .tp-save-btn { width: 100%; height: 36px; border-radius: 18px; border: none; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #fff; font-family: 'Xiaolai SC', sans-serif; font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(255,154,158,0.35); margin-top: 4px; }
 .tp-root .tp-hint { font-size: 10px; color: #b0a5a8; margin-top: 8px; line-height: 1.5; }
-.tp-root .tp-mem-divider { font-family: 'XiaoLai', sans-serif; font-size: 11px; color: #ff8fab; text-align: center; margin: 6px 0 14px; padding-top: 12px; border-top: 1px dashed rgba(255,143,171,0.35); }
+.tp-root .tp-mem-divider { font-family: 'Xiaolai SC', sans-serif; font-size: 11px; color: #ff8fab; text-align: center; margin: 6px 0 14px; padding-top: 12px; border-top: 1px dashed rgba(255,143,171,0.35); }
 .tp-root .tp-mem-status { font-size: 10px; color: #a89ca0; line-height: 1.5; white-space: pre-wrap; background: rgba(255,255,255,0.55); border: 1px solid rgba(255,143,171,0.25); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; }
-.tp-root .tp-mem-btn { width: 100%; height: 32px; border-radius: 16px; border: 1px solid rgba(255,143,171,0.55); background: rgba(255,255,255,0.7); color: #ff7a9c; font-family: 'XiaoLai', sans-serif; font-size: 12px; font-weight: bold; cursor: pointer; }
+.tp-root .tp-mem-btn { width: 100%; height: 32px; border-radius: 16px; border: 1px solid rgba(255,143,171,0.55); background: rgba(255,255,255,0.7); color: #ff7a9c; font-family: 'Xiaolai SC', sans-serif; font-size: 12px; font-weight: bold; cursor: pointer; }
 .tp-root .tp-mem-btn:active { background: rgba(255,143,171,0.15); }
 
 /* ---- 自定义表情管理 ---- */
@@ -244,14 +240,14 @@
 .tp-root .tp-mom-tool { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; background: rgba(0,0,0,0.32); color: #fff; font-size: 13px; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(4px); }
 .tp-root .tp-mom-tool:active { background: rgba(255,143,171,0.85); }
 .tp-root .tp-mom-me { position: absolute; right: 14px; bottom: -22px; display: flex; align-items: flex-end; gap: 8px; }
-.tp-root .tp-mom-me-name { color: #fff; font-family: 'XiaoLai', sans-serif; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); margin-bottom: 26px; }
+.tp-root .tp-mom-me-name { color: #fff; font-family: 'Xiaolai SC', sans-serif; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); margin-bottom: 26px; }
 .tp-root .tp-mom-me-av { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 .tp-root .tp-mom-feed { padding: 34px 14px 20px; }
 .tp-root .tp-mom-empty { text-align: center; color: #b0a5a8; font-size: 12px; line-height: 1.8; padding: 30px 0; }
 .tp-root .tp-mom-post { display: flex; gap: 10px; padding: 14px 0; border-bottom: 1px solid rgba(0,0,0,0.05); }
 .tp-root .tp-mom-av { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
 .tp-root .tp-mom-body { flex: 1; min-width: 0; }
-.tp-root .tp-mom-name { font-family: 'XiaoLai', sans-serif; font-size: 13px; color: #ff7a9c; font-weight: bold; margin-bottom: 4px; }
+.tp-root .tp-mom-name { font-family: 'Xiaolai SC', sans-serif; font-size: 13px; color: #ff7a9c; font-weight: bold; margin-bottom: 4px; }
 .tp-root .tp-mom-text { font-size: 13px; color: #444; line-height: 1.55; word-break: break-word; margin-bottom: 6px; }
 .tp-root .tp-mom-photos { display: grid; gap: 4px; margin-bottom: 6px; }
 .tp-root .tp-mom-photos.n1 { grid-template-columns: 1fr; max-width: 150px; }
@@ -274,20 +270,20 @@
 .tp-root .tp-mom-comment { font-size: 12px; color: #555; line-height: 1.5; }
 .tp-root .tp-mom-comment b { color: #ff7a9c; font-weight: normal; }
 .tp-root .tp-mom-cmtbox { display: flex; gap: 6px; margin-top: 6px; }
-.tp-root .tp-mom-cmtinput { flex: 1; height: 28px; border-radius: 8px; border: 1px solid rgba(255,143,171,0.4); padding: 0 8px; font-size: 12px; outline: none; background: #fff; font-family: 'XiaoLai', cursive; }
+.tp-root .tp-mom-cmtinput { flex: 1; height: 28px; border-radius: 8px; border: 1px solid rgba(255,143,171,0.4); padding: 0 8px; font-size: 12px; outline: none; background: #fff; font-family: 'Xiaolai SC', cursive; }
 .tp-root .tp-mom-cmtsend { flex-shrink: 0; height: 28px; line-height: 28px; padding: 0 12px; border-radius: 8px; background: linear-gradient(135deg, #ff9a9e, #fecfef); color: #fff; font-size: 12px; cursor: pointer; }
 /* 发朋友圈弹层 */
 .tp-root .tp-mom-composer { position: absolute; inset: 0; background: rgba(0,0,0,0.28); display: none; align-items: center; justify-content: center; z-index: 30; }
 .tp-root .tp-mom-composer.open { display: flex; }
 .tp-root .tp-mom-comp-card { width: 84%; background: rgba(255,255,255,0.96); border-radius: 16px; padding: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
-.tp-root .tp-mom-comp-title { font-family: 'XiaoLai', sans-serif; font-size: 14px; color: #ff7a9c; font-weight: bold; margin-bottom: 10px; }
-.tp-root .tp-mom-comp-input { width: 100%; height: 84px; border-radius: 10px; border: 1px solid rgba(255,143,171,0.4); padding: 8px 10px; font-size: 13px; color: #444; box-sizing: border-box; outline: none; resize: none; font-family: 'XiaoLai', cursive; }
+.tp-root .tp-mom-comp-title { font-family: 'Xiaolai SC', sans-serif; font-size: 14px; color: #ff7a9c; font-weight: bold; margin-bottom: 10px; }
+.tp-root .tp-mom-comp-input { width: 100%; height: 84px; border-radius: 10px; border: 1px solid rgba(255,143,171,0.4); padding: 8px 10px; font-size: 13px; color: #444; box-sizing: border-box; outline: none; resize: none; font-family: 'Xiaolai SC', cursive; }
 .tp-root .tp-mom-comp-hint { font-size: 10px; color: #b0a5a8; margin: 6px 0 12px; }
 .tp-root .tp-mom-comp-btns { display: flex; justify-content: flex-end; gap: 10px; }
-.tp-root .tp-mom-comp-cancel, .tp-root .tp-mom-comp-send { height: 32px; line-height: 32px; padding: 0 18px; border-radius: 16px; font-size: 13px; cursor: pointer; font-family: 'XiaoLai', sans-serif; }
+.tp-root .tp-mom-comp-cancel, .tp-root .tp-mom-comp-send { height: 32px; line-height: 32px; padding: 0 18px; border-radius: 16px; font-size: 13px; cursor: pointer; font-family: 'Xiaolai SC', sans-serif; }
 .tp-root .tp-mom-comp-cancel { background: rgba(0,0,0,0.06); color: #888; }
 .tp-root .tp-mom-comp-send { background: linear-gradient(135deg, #ff9a9e, #fecfef); color: #fff; font-weight: bold; }
-.tp-root .tp-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #b0a5a8; font-family: 'XiaoLai', sans-serif; font-size: 13px; text-align: center; padding: 20px; }
+.tp-root .tp-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #b0a5a8; font-family: 'Xiaolai SC', sans-serif; font-size: 13px; text-align: center; padding: 20px; }
 .tp-root .tp-placeholder .big { font-size: 34px; }
 
 /* 悬浮图标 / 面板 */
@@ -316,7 +312,7 @@
    ============================================================ */
 
 /* 聊天里的时间分隔 */
-.tp-root .tp-timestamp { align-self: center; margin: 8px 0 6px; padding: 2px 10px; border-radius: 10px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #8f8286; font-size: 10px; font-family: 'XiaoLai', sans-serif; letter-spacing: 0.5px; flex-shrink: 0; }
+.tp-root .tp-timestamp { align-self: center; margin: 8px 0 6px; padding: 2px 10px; border-radius: 10px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #8f8286; font-size: 10px; font-family: 'Xiaolai SC', sans-serif; letter-spacing: 0.5px; flex-shrink: 0; }
 
 /* 会话列表 */
 .tp-root .tp-clist { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 0 10px; scrollbar-width: none; }
@@ -327,7 +323,7 @@
 .tp-root .tp-citem:active { transform: scale(0.985); background: rgba(255,240,244,0.95); }
 .tp-root .tp-cav { width: 42px; height: 42px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 .tp-root .tp-cmain { flex: 1; min-width: 0; }
-.tp-root .tp-cname { font-family: 'XiaoLai', cursive; font-size: 14px; font-weight: 700; color: #6C7275; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-root .tp-cname { font-family: 'Xiaolai SC', cursive; font-size: 14px; font-weight: 700; color: #6C7275; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-root .tp-cprev { font-size: 11px; color: #a89ba0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-root .tp-cright { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; min-width: 34px; }
 .tp-root .tp-ctime { font-size: 9px; color: #bdb2b6; }
@@ -340,11 +336,11 @@
 .tp-root .tp-npc-sheet.open { display: flex; }
 .tp-root .tp-npc-card { width: 100%; max-width: 300px; max-height: 100%; overflow-y: auto; background: rgba(255,255,255,0.97); border-radius: 18px; padding: 14px; box-shadow: 0 12px 30px rgba(0,0,0,0.2); scrollbar-width: none; }
 .tp-root .tp-npc-card::-webkit-scrollbar { display: none; }
-.tp-root .tp-npc-title { font-family: 'XiaoLai', sans-serif; font-size: 14px; font-weight: bold; color: #ff7a9c; margin-bottom: 10px; text-align: center; }
+.tp-root .tp-npc-title { font-family: 'Xiaolai SC', sans-serif; font-size: 14px; font-weight: bold; color: #ff7a9c; margin-bottom: 10px; text-align: center; }
 .tp-root .tp-npc-card .tp-set-input { margin-bottom: 8px; }
 .tp-root .tp-npc-ta { height: 74px; padding: 8px 10px; line-height: 1.5; resize: none; }
 .tp-root .tp-npc-btns { display: flex; gap: 7px; margin-top: 4px; }
-.tp-root .tp-npc-btn { flex: 1; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-family: 'XiaoLai', sans-serif; font-size: 11px; font-weight: bold; cursor: pointer; border: 1px solid rgba(255,143,171,0.5); color: #ff7a9c; background: rgba(255,255,255,0.8); white-space: nowrap; }
+.tp-root .tp-npc-btn { flex: 1; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-family: 'Xiaolai SC', sans-serif; font-size: 11px; font-weight: bold; cursor: pointer; border: 1px solid rgba(255,143,171,0.5); color: #ff7a9c; background: rgba(255,255,255,0.8); white-space: nowrap; }
 .tp-root .tp-npc-btn.ai { background: rgba(255,143,171,0.14); }
 .tp-root .tp-npc-btn.ok { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #fff; border-color: transparent; box-shadow: 0 3px 8px rgba(255,154,158,0.35); }
 
@@ -372,11 +368,11 @@
 .tp-root .tp-gtag { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 7px; background: rgba(255,143,171,0.16); color: #ff8fab; font-size: 9px; font-weight: normal; vertical-align: middle; }
 
 /* 群里气泡上方的说话人 */
-.tp-root .tp-speaker { display: table; font-size: 9px; color: #8f8286; margin: 0 0 3px 4px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: 'XiaoLai', sans-serif; }
+.tp-root .tp-speaker { display: table; font-size: 9px; color: #8f8286; margin: 0 0 3px 4px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: 'Xiaolai SC', sans-serif; }
 .tp-root .msg-row.right .tp-speaker { text-align: right; margin: 0 4px 3px auto; }
 
 /* ＋ 里的两个选项 */
-.tp-root .tp-add-opt { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 8px; border-radius: 13px; background: rgba(255,240,244,0.85); border: 1px solid rgba(255,143,171,0.28); font-family: 'XiaoLai', sans-serif; font-size: 13px; color: #6C7275; cursor: pointer; transition: transform 0.12s, background 0.15s; }
+.tp-root .tp-add-opt { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 8px; border-radius: 13px; background: rgba(255,240,244,0.85); border: 1px solid rgba(255,143,171,0.28); font-family: 'Xiaolai SC', sans-serif; font-size: 13px; color: #6C7275; cursor: pointer; transition: transform 0.12s, background 0.15s; }
 .tp-root .tp-add-opt:hover { background: rgba(255,224,233,0.95); }
 .tp-root .tp-add-opt:active { transform: scale(0.985); }
 .tp-root .tp-add-ico { font-size: 17px; }
@@ -384,7 +380,7 @@
 /* 成员勾选 */
 .tp-root .tp-pick-box { max-height: 190px; overflow-y: auto; border: 1px solid rgba(255,143,171,0.3); border-radius: 11px; padding: 5px; margin-bottom: 9px; background: rgba(255,255,255,0.75); scrollbar-width: none; }
 .tp-root .tp-pick-box::-webkit-scrollbar { display: none; }
-.tp-root .tp-pick-row { display: flex; align-items: center; gap: 8px; padding: 6px 7px; border-radius: 9px; cursor: pointer; font-family: 'XiaoLai', sans-serif; font-size: 12px; color: #6C7275; }
+.tp-root .tp-pick-row { display: flex; align-items: center; gap: 8px; padding: 6px 7px; border-radius: 9px; cursor: pointer; font-family: 'Xiaolai SC', sans-serif; font-size: 12px; color: #6C7275; }
 .tp-root .tp-pick-row:hover { background: rgba(255,240,244,0.9); }
 .tp-root .tp-pick-row input { accent-color: #ff8fab; width: 14px; height: 14px; flex-shrink: 0; margin: 0; }
 .tp-root .tp-pick-av { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #fff; }

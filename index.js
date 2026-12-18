@@ -100,7 +100,7 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function toast(t, m) { try { window.toastr && toastr[t](m); } catch (e) {} }
-function fontFamily(v) { if (v === 'xiaolai') return "'XiaoLai', cursive"; if (v === 'round') return "'Yuanti SC', 'YouYuan', sans-serif"; return "'Segoe UI', Roboto, Helvetica, Arial, sans-serif"; }
+function fontFamily(v) { if (v === 'xiaolai') return "'Xiaolai SC', cursive"; if (v === 'round') return "'Yuanti SC', 'YouYuan', sans-serif"; return "'Segoe UI', Roboto, Helvetica, Arial, sans-serif"; }
 
 function getSettings() {
     const c = ctx();
