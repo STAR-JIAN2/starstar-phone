@@ -2052,15 +2052,15 @@ function buildPanelHTML() {
                 <div class="tp-settings tp-pref-home">
                   <div class="tp-pref-caption">当前角色卡 · <span id="tp-set-cardname"></span></div>
                   <div class="tp-pref-list">
-                  <button type="button" class="tp-pref-link" data-pref="card" style="--accent:#ffe3ea"><span aria-hidden="true">🌷</span><strong>角色与壁纸<small>TA 的头像、在线状态、旁白和封面</small></strong></button>
-                  <button type="button" class="tp-pref-link" data-pref="preset" style="--accent:#fff0dc"><span aria-hidden="true">💌</span><strong>角色卡预设<small>写入或读回手机设定</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="card"><strong>角色与壁纸<small>TA 的头像、在线状态、旁白和封面</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="preset"><strong>角色卡预设<small>写入或读回手机设定</small></strong></button>
                   </div>
                   <div class="tp-pref-caption">所有卡通用</div>
                   <div class="tp-pref-list">
-                  <button type="button" class="tp-pref-link" data-pref="look" style="--accent:#eae5ff"><span aria-hidden="true">🎨</span><strong>我的外观<small>我的头像、字体和功能图标</small></strong></button>
-                  <button type="button" class="tp-pref-link" data-pref="sticker" style="--accent:#ffe4ed"><span aria-hidden="true">🐰</span><strong>表情管理<small>添加贴纸、设置 AI 可用的表情</small></strong></button>
-                  <button type="button" class="tp-pref-link" data-pref="story" style="--accent:#def4ee"><span aria-hidden="true">💬</span><strong>正文与聊天<small>消息接管、剧情时间、群聊与私聊</small></strong></button>
-                  <button type="button" class="tp-pref-link" data-pref="memory" style="--accent:#e2efff"><span aria-hidden="true">📖</span><strong>记忆与接口<small>自动总结、世界书和工具接口</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="look"><strong>我的外观<small>我的头像、字体和功能图标</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="sticker"><strong>表情管理<small>添加贴纸、设置 AI 可用的表情</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="story"><strong>正文与聊天<small>消息接管、剧情时间、群聊与私聊</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="memory"><strong>记忆与接口<small>自动总结、世界书和工具接口</small></strong></button>
                   </div>
                   <details class="tp-hint"><summary>使用小贴士</summary>单独设置联系人，请进入聊天后点右上角「⋯」。<br>回车发一条（可连发多条），点 ➤ 让 TA 回复。功能卡点一下会填进输入框，改完再发。鼠标悬在消息上出现 ✕ 可删除单条。悬浮球可拖动。</details>
                 </div>

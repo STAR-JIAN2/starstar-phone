@@ -393,11 +393,9 @@
 .tp-root .tp-pref-caption, .tp-root .tp-pref-title { display: flex; align-items: center; gap: 8px; margin: 0 4px 6px; color: #985168; font-size: 12px; font-weight: bold; text-shadow: 0 0 4px white, 0 0 8px white; }
 .tp-root .tp-pref-caption { width: fit-content; max-width: calc(100% - 8px); white-space: nowrap; background: rgba(255,247,250,.95); padding: 3px 9px; border-radius: 12px; }
 .tp-root #tp-set-cardname { color: #745968; overflow: hidden; text-overflow: ellipsis; font-weight: normal; }
-.tp-root .tp-pref-list { overflow: hidden; border-radius: 16px; margin-bottom: 10px; background: rgba(255,253,254,.94); box-shadow: 0 3px 12px #71334b12; }
-.tp-root .tp-pref-link { display: flex; width: 100%; align-items: center; gap: 10px; padding: 7px 12px; min-height: 49px; background: transparent; border: 0; border-radius: 0; margin: 0; text-align: left; color: #523f4b; cursor: pointer; font: inherit; text-shadow: none; box-shadow: none; }
-.tp-root .tp-pref-link + .tp-pref-link { border-top: 1px solid #f3e8ed; }
+.tp-root .tp-pref-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.tp-root .tp-pref-link { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 7px 16px; margin: 0; border: 0; border-radius: 15px; background: rgba(255,253,254,.95); box-shadow: 0 2px 7px #71334b10; text-align: left; color: #523f4b; cursor: pointer; font: inherit; text-shadow: none; }
 .tp-root .tp-pref-link:is(:hover,:focus-visible) { background: #fff0f5; outline-offset: -3px; }
-.tp-root .tp-pref-link > span { flex: none; width: 32px; height: 32px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; font-size: 17px; }
 .tp-root .tp-pref-link strong { font-size: 14px; line-height: 1.25; }
 .tp-root .tp-pref-link small { display: block; margin-top: 2px; color: #806c78; font-size: 11px; font-weight: normal; }
 .tp-root .tp-pref-link::after { content: ''; width: 6px; height: 6px; border: solid #c4a6b4; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); margin-left: auto; flex: none; }
