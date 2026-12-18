@@ -390,25 +390,48 @@
 .tp-root .tp-pref-root { display: flex; flex-direction: column; min-height: 0; flex: 1; font-family: 'Xiaolai SC', sans-serif; }
 .tp-root .tp-pref-root [hidden] { display: none !important; }
 .tp-root .tp-pref-root .tp-settings { min-height: 0; padding: 10px 13px; overscroll-behavior: contain; }
-.tp-root .tp-pref-caption, .tp-root .tp-pref-title { display: flex; align-items: center; gap: 8px; margin: 0 4px 6px; color: #985168; font-size: 12px; font-weight: bold; text-shadow: 0 0 4px white, 0 0 8px white; }
-.tp-root .tp-pref-caption { width: fit-content; max-width: calc(100% - 8px); white-space: nowrap; background: rgba(255,247,250,.95); padding: 3px 9px; border-radius: 12px; }
+.tp-root .tp-pref-caption, .tp-root .tp-pref-title { display: flex; align-items: center; gap: 8px; margin: 0 4px 6px; color: #79384e; font-size: 12px; font-weight: bold; }
+.tp-root .tp-pref-caption { width: fit-content; max-width: calc(100% - 8px); white-space: nowrap; padding: 3px 9px; border-radius: 12px; }
 .tp-root #tp-set-cardname { color: #745968; overflow: hidden; text-overflow: ellipsis; font-weight: normal; }
 .tp-root .tp-pref-list { display: grid; gap: 8px; margin-bottom: 12px; }
-.tp-root .tp-pref-link { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 7px 16px; margin: 0; border: 0; border-radius: 15px; background: rgba(255,253,254,.95); box-shadow: 0 2px 7px #71334b10; text-align: left; color: #523f4b; cursor: pointer; font: inherit; text-shadow: none; }
-.tp-root .tp-pref-link:is(:hover,:focus-visible) { background: #fff0f5; outline-offset: -3px; }
+.tp-root .tp-pref-link { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 7px 16px; margin: 0; border: 0; border-radius: 15px; text-align: left; color: #523f4b; cursor: pointer; font: inherit; text-shadow: none; }
+/* 设置页共享的磨砂表面。不支持背景模糊时保留较实的底色。 */
+.tp-root .tp-pref-link,
+.tp-root .tp-pref-root .tp-pref-pane,
+.tp-root .tp-pref-caption,
+.tp-root .tp-pref-home .tp-hint {
+    background: rgba(255,250,253,.9);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.62), inset 0 1px 1px #ffffff66, 0 3px 10px #47243d10;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tp-root .tp-pref-link,
+    .tp-root .tp-pref-root .tp-pref-pane,
+    .tp-root .tp-pref-caption,
+    .tp-root .tp-pref-home .tp-hint {
+        background: linear-gradient(115deg, rgba(255,255,255,.76), rgba(255,246,251,.58));
+        -webkit-backdrop-filter: blur(16px) saturate(125%);
+        backdrop-filter: blur(16px) saturate(125%);
+    }
+    .tp-root .tp-pref-root .tp-pref-pane {
+        background: linear-gradient(145deg, rgba(255,255,255,.80), rgba(255,246,251,.68));
+    }
+}
+.tp-root .tp-pref-link:is(:hover,:focus-visible) { background-color: rgba(255,229,240,.46); outline-offset: -3px; }
+.tp-root .tp-pref-root .tp-settings :is(.tp-set-label,.tp-hint) { text-shadow: none !important; }
+
 .tp-root .tp-pref-link strong { font-size: 14px; line-height: 1.25; }
-.tp-root .tp-pref-link small { display: block; margin-top: 2px; color: #806c78; font-size: 11px; font-weight: normal; }
+.tp-root .tp-pref-link small { display: block; margin-top: 2px; color: #584852; font-size: 11px; font-weight: normal; }
 .tp-root .tp-pref-link::after { content: ''; width: 6px; height: 6px; border: solid #c4a6b4; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); margin-left: auto; flex: none; }
-.tp-root .tp-pref-root .tp-pref-pane { margin: 10px 12px; padding: 14px; border-radius: 16px; background: rgba(255,253,254,.91); }
+.tp-root .tp-pref-root .tp-pref-pane { margin: 10px 12px; padding: 14px; border-radius: 16px; }
 .tp-root .tp-pref-pane .tp-set-label { font-size: 13px; color: #614e59; }
-.tp-root .tp-pref-root .tp-hint { color: #796570; font-size: 11px; margin: 6px 0 12px; }
-.tp-root .tp-pref-home .tp-hint { background: #fff9fbe8; border-radius: 10px; padding: 6px 9px; }
+.tp-root .tp-pref-root .tp-hint { color: #55434e; font-size: 11px; margin: 6px 0 12px; }
+.tp-root .tp-pref-home .tp-hint { border-radius: 10px; padding: 6px 9px; }
 .tp-root .tp-pref-pane .tp-set-group { margin-bottom: 12px; }
 .tp-root .tp-pref-pane .tp-pref-title { padding: 9px 0 0; margin: 14px 0 10px; border-top: 1px solid #f2dfe6; }
 .tp-root .tp-pref-pane .tp-pref-title:first-child { margin-top: 0; border: none; padding: 0; }
 .tp-root .tp-pref-footer { flex: none; padding: 0 14px 10px; }
 .tp-root .tp-pref-footer .tp-save-btn { margin: 0; color: #692e4a; background: linear-gradient(105deg,#ffacc1,#ffd2df); }
-.tp-root .tp-pref-pane .tp-set-input { min-width: 0; }
+.tp-root .tp-pref-pane .tp-set-input { min-width: 0; background: rgba(255,255,255,.62); }
 .tp-root .tp-pref-pane .tp-mem-btn { color: #a84967; }
 .tp-root .tp-pref-pane .tp-danger { color: #bc354e; }
 .tp-root .phone-header:has([data-act="settings-home"]) .contact-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
