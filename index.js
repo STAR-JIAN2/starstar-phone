@@ -849,7 +849,19 @@ async function drainQueue() {
     }
 }
 // 这条会话的聊天室是不是正开着（决定要不要画 typing 动画）
-function roomVisible(id) { return state.panelOpen && state.activeId === id && state.view === 'room'; }
+function roomVisible(id) { return state.panelOpen && state.tab === 'chat' && state.activeId === id && state.view === 'room'; }
+
+// 逐条判断送达时是否正在看这间聊天室，连发中途切换页面也能正确计数。
+function addUnread(ct, count) {
+    if (!count) return;
+    ct.unread = (ct.unread || 0) + count;
+    recountBadge();
+}
+function deliverReply(ct, item) {
+    chatOf(ct.id).push(item);
+    if (roomVisible(ct.id)) renderOne(false, item.text, item.id, msgTime(item), item.who);
+    else addUnread(ct, 1);
+}
 
 async function askReply(targetId) {
     const id = targetId || state.activeId || CHAR_ID;
@@ -890,10 +902,10 @@ async function askReply(targetId) {
         }
         if (status) setStatus(status);
         // 生成期间用户可能翻走了，别把消息画到别人的会话里
-        const visible = () => state.panelOpen && state.activeId === ct.id && state.view === 'room';
+        const visible = () => roomVisible(ct.id);
         if (!items.length) {
             const item = { id: genId(), role: 'char', text, ts: Date.now(), st: tick(true) };
-            chatOf(ct.id).push(item); if (visible()) renderOne(false, text, item.id, msgTime(item));
+            deliverReply(ct, item);
         } else {
             let first = true;
             for (const part of items) {           // 逐条延迟弹出
@@ -902,10 +914,9 @@ async function askReply(targetId) {
                 if (!alive()) break;
                 const item = { id: genId(), role: 'char', text: part, ts: Date.now(), st: tick(first) };
                 first = false;
-                chatOf(ct.id).push(item); if (visible()) renderOne(false, part, item.id, msgTime(item));
+                deliverReply(ct, item);
             }
         }
-        if (!visible()) { ct.unread = (ct.unread || 0) + 1; recountBadge(); }
         persist(); replied = true; renderChatList(); refreshInjection();
     } catch (e) {
         hideTyping(); console.error(`[${MODULE_NAME}] 生成失败`, e); toast('error', genFailMsg(e));
@@ -947,7 +958,7 @@ async function askGroupReply(targetId) {
         let rows = parseGroupPayload(text, ms);
         if (!ctNarration(ct) && rows.length) { const pure = rows.filter(r => r.who); if (pure.length) rows = pure; }
         if (!rows.length) { console.warn(`[${MODULE_NAME}] 群聊没解析出内容，原始返回：`, text); toast('warning', '没解析出内容，再点一次试试？'); return; }
-        const visible = () => state.panelOpen && state.activeId === ct.id && state.view === 'room';
+        const visible = () => roomVisible(ct.id);
         let gFirst = true; const gTick = storyTicker(0);
         for (const row of rows) {
             if (visible()) showTyping();
@@ -955,10 +966,8 @@ async function askGroupReply(targetId) {
             if (!alive()) break;
             const item = { id: genId(), role: 'char', who: row.who || null, text: row.text, ts: Date.now(), st: gTick(gFirst) };
             gFirst = false;
-            chatOf(ct.id).push(item);
-            if (visible()) renderOne(false, row.text, item.id, msgTime(item), item.who);
+            deliverReply(ct, item);
         }
-        if (!visible()) { ct.unread = (ct.unread || 0) + 1; recountBadge(); }
         persist(); renderChatList();
     } catch (e) {
         hideTyping(); console.error(`[${MODULE_NAME}] 群聊生成失败`, e); toast('error', genFailMsg(e));
@@ -1141,14 +1150,14 @@ async function pickupFromMainline(mesId) {
     if (!added) { await maybeStripBlocks(mesId, msg, raw, ranges); return; }
 
     if (status) setStatus(status, ct);
-    const inRoom = state.panelOpen && state.activeId === CHAR_ID && state.view === 'room';
-    if (inRoom) loadHistory();
-    else { ct.unread = (ct.unread || 0) + added; recountBadge(); }
+    const incoming = list.slice(-added).filter(item => item.role === 'char').length;
+    if (roomVisible(CHAR_ID)) loadHistory();
+    else addUnread(ct, incoming);
 
     await maybeStripBlocks(mesId, msg, raw, ranges);
     await persist(); renderChatList(); refreshInjection();
     console.log(`[${MODULE_NAME}] 从正文吸走 ${added} 条手机消息`);
-    toast('info', `手机里来了 ${added} 条新消息`);
+    if (incoming) toast('info', `手机里来了 ${incoming} 条新消息`);
 }
 
 // 把正文里那段抹掉（内容已经存进手机了，不会丢）
@@ -1538,14 +1547,21 @@ function setView(v) {
     document.querySelectorAll('#tp-panel .tp-sub').forEach(el => el.classList.toggle('active', el.dataset.sub === v));
     closeAllMenus();
     if (v === 'list') renderChatList();
-    if (v === 'room') loadHistory();
+    if (v === 'room') {
+        const ct = contactById(state.activeId);
+        if (ct && ct.unread && roomVisible(ct.id)) {
+            ct.unread = 0;
+            recountBadge();
+            persist();
+        }
+        loadHistory();
+    }
     if (v === 'cset') loadCSetForm();
     renderHeader(); applyWallpaper();
 }
 function openRoom(id) {
     state.activeId = id;
-    const ct = contactById(id); if (ct && ct.unread) { ct.unread = 0; persist(); }
-    recountBadge(); state.tab = 'chat'; setView('room');
+    state.tab = 'chat'; setView('room');
 }
 function recountBadge() { state.badge = contacts().reduce((n, c) => n + (c.unread || 0), 0); updateBadge(); }
 
