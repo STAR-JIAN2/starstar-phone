@@ -143,6 +143,48 @@ function sv(key) {
 
 function allStickers() { const cs = getSettings().customStickers; return { ...STICKERS, ...(cs && typeof cs === 'object' ? cs : {}) }; }
 // 喂给 AI 的表情清单。不给的话它只能瞎编，编出来的名字对不上就渲染成一行文字。
+function cardInstructions(group) {
+    return `\n\n【手机里的虚拟互动】
+根据人设主动用合适的功能，不必每轮发。每张卡单独一行，替换示例内容。${group ? '群聊每行仍须加上发言人的名字和冒号，例如 名字：[转账：金额|备注]。' : '直接发短代码即可。如果预设要求手机块，把短代码去掉外层方括号放在对方行内，例如 [对|转账：金额|备注]。'}
+- 收到 [代付：商品|价格]，如果答应付款，必须原样复制商品和价格，发 [代付：商品|价格|已支付]。不要再发代付请求。
+- 给对方转钱或发红包时必须发 [转账：金额|备注]，金额写数字，没指定金额就按剧情决定。收到对方的转账要收下或退回时用 [转账：金额|备注|收] 或 [转账：金额|备注|退]。
+- 卡片可以搭配聊天，但不能只说付了、转了。拒绝、询问、尚未执行或已经回执过的事不要发完成卡。
+- 也可以发 [语音：秒数|声音内容]、[图片：画面描述]、[定位：距离|地点]、[天气：天气状况|提醒]、[链接：标题|描述]、[外卖：菜名|已买单]、[撤回：消息内容]。`;
+}
+
+// 仅取生成开始前连续的用户输入，避免把旧订单或生成期间新发的请求配给本轮回复。
+function currentRequests(list) {
+    const rows = [];
+    for (let i = list.length - 1; i >= 0 && list[i].role === 'user'; i--) rows.unshift(list[i].text);
+    return rows;
+}
+
+// 兼容只用口语确认的私聊。只补有明确依据的卡片，不推测金额或处理多人群聊。
+function completeCards(items, requests) {
+    if (!requests.length || !items.length) return items;
+    const orders = requests.map(t => t.trim().match(/^\[?代付[：:]([^|｜\[\]\n]+)[|｜]([¥￥]?\s*\d+(?:\.\d{1,2})?元?)\]?$/)).filter(Boolean);
+    const plain = items.filter(t => !/^\[|^(旁白|语音|撤回|图片|链接)[：:]/.test(t));
+    const reply = items.join('\n');
+    const confirmed = t => !/[?？]|没|未|别|不(?:是|曾|要|能|会|想)|如果|假如|要是|等会|待会|失败|取消|骗你|开玩笑|退回|昨天|上次/.test(t);
+    const extra = [];
+    if (orders.length === 1 && !/代付[：:]/.test(reply) &&
+        plain.some(t => confirmed(t) && /^(?:[行好嗯啊啦嘞的哦呀！!，,~～\s]*)(?:麻利儿)?(?:我)?(?:刚刚?|已经|已)?(?:帮你|给你|替你)?(?:代付|付款|支付|付|买单)(?:完|好|成功)?(?:了|啦|咯|喽|成功)/.test(t))) {
+        const [, product, price] = orders[0];
+        extra.push(`[代付：${product}|${price}|已支付]`);
+    }
+    if (!/转账[：:]/.test(reply) && requests.some(t => /红包|转账|转我|转给我|给我转|打钱/.test(t) && !/^\[?转账[：:]/.test(t))) {
+        for (const t of plain) {
+            if (!confirmed(t)) continue;
+            const m = t.match(/^(?:我)?(?:刚刚?|已经|已)?(?:给你转了|转给你了?|给你发了(?:个)?红包|转了)\s*[¥￥]?(\d+(?:\.\d{1,2})?)(?![\d.,，]?\d|万|千|亿|次|个|%)/);
+            if (!m || Number(m[1]) <= 0) continue;
+            const note = t.match(/备注[：:是\s]*([^，。！？!?,\s|\[\]]{1,24})/);
+            extra.push(`[转账：${m[1]}|${note ? note[1] : '给你'}]`);
+            break;
+        }
+    }
+    return items.concat(extra);
+}
+
 function stickerListForPrompt() {
     const s = getSettings();
     // 老版本存的是 true/false，兼容一下
@@ -477,10 +519,11 @@ function renderInline(raw, isUser) {
     });
     html = html.replace(/\[代付[：:]\s*(.*?)\]/g, (m, c) => {
         const p = c.split(/[|｜]/); const f = p[0] || '', pr = p[1] || '¥ --';
-        return `<details class="link-card-container ${alignClass}"><summary class="link-card-preview ${glass}"><div class="link-icon-box ${iconBg}">💳</div><div class="link-info"><div class="link-title">代付请求</div><div class="link-desc">共 1 件商品</div></div></summary><div class="link-content ${glass}"><div class="link-content-inner text-center"><div class="food-emoji">🥤</div><div class="order-name">${f}</div><div class="order-price">${pr}</div><div class="action-btn">帮TA付款</div></div></div></details>`;
+        const paid = /^(已支付|已付款|已代付|已买单)$/.test((p[2] || '').trim());
+        return `<details class="link-card-container ${alignClass}"><summary class="link-card-preview ${glass}"><div class="link-icon-box ${iconBg}">${paid ? '✅' : '💳'}</div><div class="link-info"><div class="link-title">${paid ? '代付成功 · 已支付' : '代付请求'}</div><div class="link-desc">${paid ? f + ' · ' + pr : '共 1 件商品'}</div></div></summary><div class="link-content ${glass}"><div class="link-content-inner text-center"><div class="food-emoji">🥤</div><div class="order-name">${f}</div><div class="order-price">${pr}</div>${paid ? '<div class="order-status-tag paid">已支付</div>' : '<div class="action-btn">帮TA付款</div>'}</div></div></details>`;
     });
     html = html.replace(/\[转账[：:]\s*(.*?)\]/g, (m, c) => {
-        const p = c.split(/[|｜]/); const amt = p[0] || '0.00', note = p[1] || '恭喜发财', code = (p[2] || '').trim();
+        const p = c.split(/[|｜]/); const amt = (p[0] || '0.00').trim().replace(/^[¥￥]\s*/, ''), note = p[1] || '恭喜发财', code = (p[2] || '').trim();
         let icon = '¥', st = '转账中', cls = '';
         if (code.includes('收')) { icon = '✔'; st = '已收款'; cls = 'status-received'; }
         else if (code.includes('退')) { icon = '↩'; st = '已退还'; cls = 'status-returned'; }
@@ -884,7 +927,8 @@ async function askReply(targetId) {
     const who = isCharContact(ct) ? '' :
         `${ta}是${me}手机通讯录里的另一个人（不是${charName()}），请完全以${ta}的身份说话。` +
         (ct.persona ? `\n【${ta}的人设】\n${ct.persona}\n` : '');
-    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${stickerListForPrompt()}${groupContext(ct)}\n\n【手机里最近的对话】\n${recent}\n\n【现在轮到${ta}回复】`;
+    const requests = currentRequests(list);
+    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${stickerListForPrompt()}${groupContext(ct)}${cardInstructions(false)}\n\n【手机里最近的对话】\n${recent}\n\n【现在轮到${ta}回复】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -900,6 +944,7 @@ async function askReply(targetId) {
             const pure = items.filter(x => !/^\[?旁白[：:]/.test(String(x).trim()));
             if (pure.length) items = pure;
         }
+        items = completeCards(items, requests);
         if (status) setStatus(status);
         // 生成期间用户可能翻走了，别把消息画到别人的会话里
         const visible = () => roomVisible(ct.id);
@@ -948,7 +993,7 @@ async function askGroupReply(targetId) {
     const narr = ctNarration(ct)
         ? '可以在中间穿插旁白，单独一行写成 [旁白：内容]，写环境或某人的小动作。'
         : '不要写旁白、心理活动或动作描写，只发群里的聊天文字。';
-    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。${stickerListForPrompt()}\n\n【群里最近的消息】\n${recent}\n\n【现在群里的人接话】`;
+    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。${stickerListForPrompt()}${cardInstructions(true)}\n\n【群里最近的消息】\n${recent}\n\n【现在群里的人接话】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -1511,7 +1556,8 @@ function previewText(m) {
     let t = String((m && m.text) || '').trim(); if (!t) return '';
     const nar = t.match(/^\[?旁白[：:]\s*([\s\S]*?)\]?$/); if (nar) return nar[1].slice(0, 22);
     if (/^\[?撤回[：:]/.test(t)) return '撤回了一条消息';
-    const comp = t.match(/^\[(语音|定位|天气|链接|图片|外卖|代付|转账)[：:]/);
+    if (/^\[?代付[：:].*[|｜]\s*已(支付|付款|代付|买单)\s*\]?$/.test(t)) return '[代付已支付]';
+    const comp = t.match(/^\[?(语音|定位|天气|链接|图片|外卖|代付|转账)[：:]/);
     if (comp) return PREVIEW_MAP[comp[1]];
     const bare = t.replace(/^\[|\]$/g, '');
     if (allStickers()[bare]) return '[表情]';
