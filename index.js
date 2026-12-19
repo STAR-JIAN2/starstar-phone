@@ -391,33 +391,96 @@ function updateCardStatus() {
         : `这张卡里还没有手机预设。${api}`;
 }
 
-/* ---------- 时间戳 ----------
-   手机里显示的是「剧情时间」：AI 在 [手机|状态|17:25] 里报的时间当锚点，
-   之后每发一条就自然往前走一两分钟——TA 25 分发的，你回可能就是 27、28 分。
-   AI 从没报过时间的话，退回现实时间。 */
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
+// 只读正文明确标出的时间，不扫描日程、聊天台词或思考内容里的零散时刻。
+const sceneCache = new WeakMap();
+function sceneClock(msg) {
+    if (!msg || msg.is_user || msg.is_system) return 0;
+    const cached = sceneCache.get(msg);
+    if (cached && cached.raw === msg.mes) return cached.time;
+    const raw = maskNonStory(msg.mes || '');
+    const header = raw.match(/:::newspaper[ \t]+([^\n#]{1,90})/i)
+        || raw.match(/<(?:顶栏|剧情时间|time)>\s*([^<\n]{1,90})/i);
+    const time = header ? parseStoryTime(header[1].split(/\s+\/\s+/)[0]) : 0;
+    sceneCache.set(msg, { raw: msg.mes, time });
+    return time;
+}
 
-// 一条消息实际显示用的时间
-function msgTime(m) { return (m && m.st) || (m && m.ts) || 0; }
-// 剧情里的"现在"＝所有会话里最靠后的那个剧情时间。
-// 只认带 st 的消息——老消息和关掉开关时存的都是现实时间，混进来会把时钟带跑
-// （典型症状：AI 报 17:38，但上一条是你现实里的 23:45，于是被顶到第二天）。
-function storyNow() {
-    let max = 0;
-    const all = allChats();
-    for (const id of Object.keys(all)) {
-        const l = all[id]; if (!Array.isArray(l)) continue;
-        for (let i = l.length - 1; i >= 0; i--) {
-            if (l[i] && l[i].st) { if (l[i].st > max) max = l[i].st; break; }
+// 旧版把本机毫秒时间写入 st，真正的剧情时间始终精确到整分钟。
+// 根据消息发送时对应的正文场景修正显示，不改写旧聊天文件。
+function phoneClock() {
+    if (!getSettings().storyTime) return { now: Date.now(), at: m => m.ts };
+    const scenes = [];
+    for (const msg of ctx().chat || []) {
+        const time = sceneClock(msg);
+        if (time) scenes.push({ time, ts: new Date(msg.send_date).getTime() || 0 });
+    }
+    const latest = scenes[scenes.length - 1];
+    let now = latest?.time || 0, lastTs = latest?.ts || 0;
+    const corrected = new Map();
+    for (const list of Object.values(allChats())) {
+        if (!Array.isArray(list)) continue;
+        let pos = -1, base = 0, firstLegacy = 0;
+        for (const m of list) {
+            if (!m) continue;
+            while (pos + 1 < scenes.length && scenes[pos + 1].ts <= m.ts) {
+                base = scenes[++pos].time;
+                firstLegacy = 0;
+            }
+            const valid = m.st && m.st % 60000 === 0 && m.st !== m.ts;
+            if (valid) {
+                base = m.st;
+                firstLegacy = 0;
+            } else {
+                if (m.st && !firstLegacy) firstLegacy = m.st;
+                const elapsed = m.st ? Math.floor((m.st - firstLegacy) / 60000) : 0;
+                // 旧时钟可能在开关切换时重置，避免把跨日的现实间隔当成剧情。
+                const offset = elapsed >= 0 && elapsed < 1440 ? elapsed : 0;
+                corrected.set(m, base ? base + offset * 60000 : 0);
+            }
+            const value = valid ? m.st : corrected.get(m);
+            if (value && m.ts >= lastTs) { now = value; lastTs = m.ts; }
         }
     }
-    return max;
+    return { now, at: m => corrected.get(m) ?? m.st ?? 0 };
+}
+function storyNow() { return phoneClock().now; }
+function msgTime(m) { return getSettings().storyTime ? m.st || 0 : m.ts; }
+
+function phoneMetaPrompt(ct) {
+    const lines = [];
+    if (!isGroup(ct)) {
+        lines.push('你名字下方的当前状态是「' + ctStatus(ct) + '」。想换时才单独写一行 [状态：新状态]，用符合你性格和当前情境的简短状态。没变化就省略，可以一直保持。');
+    }
+    if (getSettings().storyTime) {
+        const now = storyNow();
+        if (now) {
+            const d = new Date(now);
+            lines.push('当前手机剧情时间为 ' + d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '，正常接话即可，无需报时。');
+        } else {
+            lines.push('若正文明确给出了当前剧情时刻，先单独写一行 [剧情时间：HH:mm]，有日期可写 [剧情时间：YYYY-MM-DD HH:mm]。不要照抄示例、日程或现实时间，无法确定就省略。');
+        }
+    }
+    return lines.length ? '\n' + lines.join('\n') + '\n以上标记仅供手机读取，独立成行，不加人名，不代替聊天内容。' : '';
+}
+
+function readPhoneMeta(text) {
+    let status = '', time = '';
+    const body = text.split('\n').filter(line => {
+        const m = line.trim().match(/^\[(?:对[|｜])?(状态|剧情时间)[：:]\s*([^\[\]]*)\]$/);
+        if (!m) return true;
+        const value = m[2].trim();
+        if (m[1] === '状态' && value) status = value;
+        if (m[1] === '剧情时间') time = value;
+        return false;
+    }).join('\n').trim();
+    return { body, status, time };
 }
 // 下一条消息的时间：在最后一条基础上往前推 lo~hi 分钟
 function nextStoryTime(lo, hi) {
-    if (!getSettings().storyTime) return Date.now();
+    if (!getSettings().storyTime) return 0;
     const base = storyNow();
-    if (!base) return Date.now();
+    if (!base) return 0;
     const add = lo + Math.floor(Math.random() * (hi - lo + 1));
     return base + add * 60000;
 }
@@ -434,14 +497,14 @@ async function resetStoryClock() {
     await persist();
     if (state.view === 'room') loadHistory();
     renderChatList();
-    toast('success', `已清掉 ${n} 条消息的剧情时间，先按现实时间显示，等 AI 下次报时间再重新对齐`);
+    toast('success', `已清掉 ${n} 条消息的剧情时间，将按正文场景重新对齐`);
 }
 
 // 给一串连着发的消息依次发时间。有锚点就从锚点开始，没有就接着最后一条往后排。
 function storyTicker(anchorMs) {
     let cur = 0;
     return (isFirst) => {
-        if (!getSettings().storyTime) return Date.now();
+        if (!getSettings().storyTime) return 0;
         if (!cur) { cur = anchorMs || nextStoryTime(isFirst ? 1 : 0, isFirst ? 2 : 1); return cur; }
         cur += (Math.random() < 0.6 ? 0 : 1) * 60000;   // 连发的几条就差零到一分钟
         return cur;
@@ -450,14 +513,18 @@ function storyTicker(anchorMs) {
 // 解析 AI 报的时间：17:25 / 9/15 17:25 / 2026-09-15 17:25 都认
 function parseStoryTime(raw, prevMs) {
     const t = String(raw || '').trim(); if (!t) return 0;
-    const hm = t.match(/(\d{1,2})\s*[:：]\s*(\d{2})/); if (!hm) return 0;
+    const hm = t.match(/(?:^|[^\d])(\d{1,2})\s*[:：时点]\s*(\d{1,2})(?!\d)/);
+    if (!hm || +hm[1] > 23 || +hm[2] > 59) return 0;
     const prev = prevMs ? new Date(prevMs) : new Date();
     let y = prev.getFullYear(), mo = prev.getMonth(), d = prev.getDate(), dated = false;
     const ymd = t.match(/(\d{4})\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);
     const md = t.match(/(?:^|[^\d:：])(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})(?!\s*[:：])/);
     if (ymd) { y = +ymd[1]; mo = +ymd[2] - 1; d = +ymd[3]; dated = true; }
     else if (md) { mo = +md[1] - 1; d = +md[2]; dated = true; }
-    const hh = clamp(+hm[1], 0, 23), mm = clamp(+hm[2], 0, 59);
+    let hh = +hm[1], mm = +hm[2];
+    if (/下午|晚上|傍晚/.test(t) && hh < 12) hh += 12;
+    if (/凌晨/.test(t) && hh === 12) hh = 0;
+    if (dated && (mo < 0 || mo > 11 || d < 1 || d > new Date(y, mo + 1, 0).getDate())) return 0;
     let ms = new Date(y, mo, d, hh, mm, 0, 0).getTime();
     if (isNaN(ms)) return 0;
     // 没写日期又比上一条早，两种可能：真跨了午夜，或者模型报偏了。
@@ -811,13 +878,14 @@ function parseGroupPayload(raw, members) {
     return out;
 }
 
-// AI 在 [手机|状态|时间] 里报的状态。存进 liveStatus，和你手动设的那个分开放，
+// AI 在 [状态：…] 或 [手机|状态|时间] 里报的状态。存进 liveStatus，和你手动设的那个分开放，
 // 所以 TA 改了不会覆盖你的设置，你在专属设置里保存一次又能把 TA 的清掉。
 function setStatus(text, ct) {
-    const t = String(text || '').trim(); if (!t) return;
+    const t = Array.from(String(text || '').trim()).slice(0, 16).join('');
+    if (!t || t === '状态' || t === '新状态') return;
     const target = ct || activeContact();
     if (!target || isGroup(target)) return;
-    if (target.liveStatus === t) return;
+    if (ctStatus(target) === t) return;
     target.liveStatus = t;
     persist();
     if (state.panelOpen && state.tab === 'chat' && state.view === 'room' && state.activeId === target.id) renderHeader();
@@ -831,9 +899,8 @@ function loadHistory() {
     const a = chatArea(); if (!a) return;
     a.innerHTML = ''; state.lastStamp = 0;
     const list = phoneChat();
-    const storyRef = storyNow();
-    // 有剧情时间的按剧情里的今天算，老消息还按现实时间算，各归各的
-    for (const m of list) renderOne(m.role === 'user', m.text, m.id, msgTime(m), m.who, m.st ? (storyRef || m.st) : Date.now());
+    const clock = phoneClock();
+    for (const m of list) renderOne(m.role === 'user', m.text, m.id, clock.at(m), m.who, clock.now);
     if (state.generating && state.genFor === (state.activeId || CHAR_ID)) showTyping();   // 切回来还在等，点点点接着显示
 }
 
@@ -878,7 +945,7 @@ function busyReply(id, ct) {
 function pushUser(text) {
     const t = String(text).trim(); if (!t) return;
     const item = { id: genId(), role: 'user', text: t, ts: Date.now(), st: nextStoryTime(1, 3) };
-    phoneChat().push(item); renderOne(true, t, item.id, msgTime(item)); persist(); renderChatList(); refreshInjection();
+    phoneChat().push(item); renderOne(true, t, item.id, msgTime(item), null, msgTime(item)); persist(); renderChatList(); refreshInjection();
 }
 
 /* ---------- 回复排队 ----------
@@ -907,7 +974,7 @@ function addUnread(ct, count) {
 }
 function deliverReply(ct, item) {
     chatOf(ct.id).push(item);
-    if (roomVisible(ct.id)) renderOne(false, item.text, item.id, msgTime(item), item.who);
+    if (roomVisible(ct.id)) renderOne(false, item.text, item.id, msgTime(item), item.who, msgTime(item));
     else addUnread(ct, 1);
 }
 
@@ -933,16 +1000,22 @@ async function askReply(targetId) {
         `${ta}是${me}手机通讯录里的另一个人（不是${charName()}），请完全以${ta}的身份说话。` +
         (ct.persona ? `\n【${ta}的人设】\n${ct.persona}\n` : '');
     const requests = currentRequests(list);
-    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n${phoneReference(false)}\n\n【手机里最近的对话】\n${recent}\n\n${CHAT_STYLE}\n【现在轮到${ta}回复】`;
+    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n${phoneReference(false)}\n\n【手机里最近的对话】\n${recent}\n\n${CHAT_STYLE}${phoneMetaPrompt(ct)}\n【现在轮到${ta}回复】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
         const text = stripPreset(raw);
         if (!alive()) { console.warn(`[${MODULE_NAME}] 生成期间换了聊天，这次回复丢弃`); return; }
         if (!text) { toast('warning', '没收到回复，检查下酒馆的API连接？'); return; }
-        const parsed = parseCharPayload(text);
-        const status = parsed.status;
-        const tick = storyTicker(parseStoryTime(parsed.time, storyNow()));
+        const meta = readPhoneMeta(text);
+        const parsed = parseCharPayload(meta.body);
+        const status = meta.status || parsed.status;
+        if (status) setStatus(status, ct);
+        if (!meta.body) return;
+        if (!parsed.items.length && /^\[手机(?:\||\])/.test(meta.body)) {
+            toast('warning', '只收到手机标记，没有解析到回复，请重试'); return;
+        }
+        const tick = storyTicker(parseStoryTime(meta.time || parsed.time, storyNow()));
         let items = parsed.items;
         // 关了旁白就别让 AI 偷偷塞旁白进来（全被滤光的话还是留着，免得一条都没有）
         if (!ctNarration(ct) && items.length) {
@@ -950,11 +1023,10 @@ async function askReply(targetId) {
             if (pure.length) items = pure;
         }
         items = completeCards(items, requests);
-        if (status) setStatus(status);
         // 生成期间用户可能翻走了，别把消息画到别人的会话里
         const visible = () => roomVisible(ct.id);
         if (!items.length) {
-            const item = { id: genId(), role: 'char', text, ts: Date.now(), st: tick(true) };
+            const item = { id: genId(), role: 'char', text: meta.body, ts: Date.now(), st: tick(true) };
             deliverReply(ct, item);
         } else {
             let first = true;
@@ -998,18 +1070,19 @@ async function askGroupReply(targetId) {
     const narr = ctNarration(ct)
         ? '可以在中间穿插旁白，单独一行写成 [旁白：内容]，写环境或某人的小动作。'
         : '不要写旁白、心理活动或动作描写，只发群里的聊天文字。';
-    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n${phoneReference(true)}\n\n【群里最近的消息】\n${recent}\n\n${CHAT_STYLE}\n【现在群里的人接话】`;
+    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n${phoneReference(true)}\n\n【群里最近的消息】\n${recent}\n\n${CHAT_STYLE}${phoneMetaPrompt(ct)}\n【现在群里的人接话】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
         const text = stripPreset(raw);
         if (!alive()) { console.warn(`[${MODULE_NAME}] 生成期间换了聊天，这次群聊回复丢弃`); return; }
         if (!text) { toast('warning', '没收到回复，检查下酒馆的API连接？'); return; }
-        let rows = parseGroupPayload(text, ms);
+        const meta = readPhoneMeta(text);
+        let rows = parseGroupPayload(meta.body, ms);
         if (!ctNarration(ct) && rows.length) { const pure = rows.filter(r => r.who); if (pure.length) rows = pure; }
         if (!rows.length) { console.warn(`[${MODULE_NAME}] 群聊没解析出内容，原始返回：`, text); toast('warning', '没解析出内容，再点一次试试？'); return; }
         const visible = () => roomVisible(ct.id);
-        let gFirst = true; const gTick = storyTicker(0);
+        let gFirst = true; const gTick = storyTicker(parseStoryTime(meta.time, storyNow()));
         for (const row of rows) {
             if (visible()) showTyping();
             await sleep(450); hideTyping();
@@ -1568,11 +1641,11 @@ function previewText(m) {
     if (allStickers()[bare]) return '[表情]';
     return t.replace(/\s+/g, ' ').slice(0, 22);
 }
-function lastActive(ct) { const l = chatOf(ct.id); const last = l[l.length - 1]; return last ? msgTime(last) : (ct.createdAt || 0); }
+function lastActive(ct) { const l = chatOf(ct.id); const last = l[l.length - 1]; return last ? last.ts : (ct.createdAt || 0); }
 function renderChatList() {
     const box = document.getElementById('tp-clist'); if (!box) return;
     // 主角色永远置顶，其余按最后消息时间排
-    const nowRef = storyNow();
+    const clock = phoneClock();
     const arr = contacts().slice().sort((a, b) => {
         if (a.id === CHAR_ID) return -1;
         if (b.id === CHAR_ID) return 1;
@@ -1587,7 +1660,7 @@ function renderChatList() {
         return `<div class="tp-citem" data-open="${esc(ct.id)}">
             ${ctAvatarHTML(ct, 'tp-cav')}
             <div class="tp-cmain"><div class="tp-cname">${esc(ctName(ct))}${isGroup(ct) ? `<span class="tp-gtag">${groupMembers(ct).length}</span>` : ''}</div><div class="tp-cprev">${esc(prev)}</div></div>
-            <div class="tp-cright"><span class="tp-ctime">${esc(last ? stampShort(msgTime(last), last.st ? (nowRef || last.st) : Date.now()) : '')}</span>${unread}${del}</div>
+            <div class="tp-cright"><span class="tp-ctime">${esc(last ? stampShort(clock.at(last), clock.now) : '')}</span>${unread}${del}</div>
           </div>`;
     }).join('');
 }
@@ -1937,7 +2010,12 @@ function saveFromForm() {
     pc.charAvatar = q('#tp-set-char').value.trim() || DEFAULT_CHAR_AVATAR;
     s.userAvatar = q('#tp-set-user').value.trim() || DEFAULT_USER_AVATAR;
     pc.wallpaper = q('#tp-set-wall').value.trim() || DEFAULT_WALLPAPER;
-    pc.statusText = q('#tp-set-status').value.trim() || '在线';
+    const nextStatus = q('#tp-set-status').value.trim() || '在线';
+    if (nextStatus !== sv('statusText')) {
+        const main = contactById(CHAR_ID);
+        if (main && !main.statusText) main.liveStatus = '';
+    }
+    pc.statusText = nextStatus;
     s.font = q('#tp-set-font').value;
     if (q('#tp-set-cover')) pc.momentsCover = q('#tp-set-cover').value.trim() || sv('momentsCover');
     s.memTarget = q('#tp-set-memtarget') ? q('#tp-set-memtarget').value : s.memTarget;
@@ -2182,9 +2260,9 @@ function buildPanelHTML() {
                 <div class="tp-hint">开着的话，你在手机上说的话不用等总结，主线立刻就知道，TA 在正文里能直接接上。</div>
                   <div class="tp-pref-title">剧情时间</div>
                 <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">手机里显示剧情时间</label><div class="tp-switch" id="tp-set-storytime"></div></div></div>
-                <div class="tp-hint">AI 在 <code>[手机|在线|17:25]</code> 里报的时间当基准，之后每发一条自然往前走一两分钟。带日期也认：<code>9/15 17:25</code>。关掉就用你电脑的现实时间。</div>
+                <div class="tp-hint">跟随正文顶栏和手机报时，消息按剧情推进。还没读到时间时暂不显示时刻。关闭后显示本机时间。</div>
                 <div class="tp-set-group"><button class="tp-mem-btn" id="tp-time-reset">重排：清掉已有消息的剧情时间</button>
-                  <div class="tp-hint">时间看着乱了就点一下。已有消息先按现实时间显示，等 AI 下次报时间再重新对齐。消息内容不动。</div>
+                  <div class="tp-hint">时间看着乱了就点一下。按已有正文场景重新对齐，没有时间依据的消息暂不显示时刻。消息内容不动。</div>
                 </div>
                   <div class="tp-pref-title">群聊与私聊</div>
                 <div class="tp-set-group"><div class="tp-set-row"><label class="tp-set-label" style="margin:0;">群聊和私聊互相记得</label><div class="tp-switch" id="tp-set-cross"></div></div></div>
