@@ -36,6 +36,7 @@ const ACTION_ICON_LABELS = Object.freeze({
 // 链接暂时没有贴图，用一段同色系的手绘 SVG 顶上（不是 emoji）
 const LINK_SVG = '<svg viewBox="0 0 24 24" class="tp-ico-svg"><path d="M9.5 14.5a3.6 3.6 0 0 1 0-5l2.2-2.2a3.6 3.6 0 0 1 5 5l-1 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14.5 9.5a3.6 3.6 0 0 1 0 5l-2.2 2.2a3.6 3.6 0 0 1-5-5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
+// 前 32 项顺序与已发布世界书一致，新增内置表情请追加到末尾。
 const STICKERS = {
     '害羞': 'https://cdn.imgos.cn/vip/2026/01/15/6968dc35230a6.png',
     '眼巴巴看着你的小狗': 'https://cdn.imgos.cn/vip/2026/01/15/6968dc6198bb1.png',
@@ -147,8 +148,8 @@ function phoneReference(group) {
     const stickers = stickerListForPrompt();
     return `【可选格式速查 · 只供查阅】
 普通消息直接写文字。只有角色自己想使用某项功能时才查对应格式，括号里的字段换成实际内容。
-${group ? '群聊每行仍用「名字：内容」，短代码放在冒号后。' : '每条单独一行。若预设要求 [手机] 块，用 [对|内容] 包住消息，短代码去掉最外层方括号，表情写成 [对|表情：名字]。'}
-语音 [语音：秒数|说的话]　照片 [图片：画面描述]　表情 [表情：名字]（用清单里的原名，保留“表情：”前缀，不要只写名字）
+${group ? '群聊每行仍用「名字：内容」，短代码放在冒号后。' : '每条单独一行。若预设要求 [手机] 块，用 [对|内容] 包住消息，短代码去掉最外层方括号，表情写成 [对|编号.表情名]。'}
+语音 [语音：秒数|说的话]　照片 [图片：画面描述]　表情 [编号.表情名]（从清单原样复制编号、英文句点和名字，三者都要保留）
 定位 [定位：距离|地点或备注]　天气 [天气：状况|提醒]　分享 [链接：标题|描述]
 撤回 [撤回：撤回的内容]　点外卖 [外卖：菜名|已买单]
 请对方代付 [代付：商品|价格]　确认已代付 [代付：商品|价格|已支付]
@@ -195,16 +196,13 @@ function stickerListForPrompt() {
     // 老版本存的是 true/false，兼容一下
     const mode = s.tellStickers === true ? 'all' : (s.tellStickers === false ? 'off' : (s.tellStickers || 'all'));
     if (mode === 'off') return '';
-    // 只补自定义：角色卡里通常已经列了内置那批，这里只说卡里不可能知道的
-    if (mode === 'custom') {
-        const cs = s.customStickers || {};
-        const names = Object.keys(cs);
-        if (!names.length) return '';
-        return `\n\n【补充表情名】\n${names.join('、')}`;
-    }
-    const names = Object.keys(allStickers());
-    if (!names.length) return '';
-    return `\n\n【可用表情名】\n${names.join('、')}`;
+    // 内置表情先编号，避免纯数字的自定义名称改变内置顺序。
+    const custom = s.customStickers || {};
+    const names = Object.keys(STICKERS).concat(Object.keys(custom).filter(name => !Object.hasOwn(STICKERS, name)));
+    const labels = names.map((name, i) => (i + 1) + '.' + name)
+        .filter((_, i) => mode !== 'custom' || Object.hasOwn(custom, names[i]));
+    if (!labels.length) return '';
+    return '\n\n【' + (mode === 'custom' ? '补充' : '可用') + '表情清单】\n' + labels.join('、');
 }
 
 /* ---------- 联系人 / 多会话 ---------- */
