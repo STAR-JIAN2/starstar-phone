@@ -143,13 +143,83 @@ function sv(key) {
 
 function allStickers() { const cs = getSettings().customStickers; return { ...STICKERS, ...(cs && typeof cs === 'object' ? cs : {}) }; }
 // 喂给 AI 的表情清单。不给的话它只能瞎编，编出来的名字对不上就渲染成一行文字。
-function cardInstructions(group) {
-    return `\n\n【手机里的虚拟互动】
-根据人设主动用合适的功能，不必每轮发。每张卡单独一行，替换示例内容。${group ? '群聊每行仍须加上发言人的名字和冒号，例如 名字：[转账：金额|备注]。' : '直接发短代码即可。如果预设要求手机块，把短代码去掉外层方括号放在对方行内，例如 [对|转账：金额|备注]。'}
-- 收到 [代付：商品|价格]，如果答应付款，必须原样复制商品和价格，发 [代付：商品|价格|已支付]。不要再发代付请求。
-- 给对方转钱或发红包时必须发 [转账：金额|备注]，金额写数字，没指定金额就按剧情决定。收到对方的转账要收下或退回时用 [转账：金额|备注|收] 或 [转账：金额|备注|退]。
-- 卡片可以搭配聊天，但不能只说付了、转了。拒绝、询问、尚未执行或已经回执过的事不要发完成卡。
-- 也可以发 [语音：秒数|声音内容]、[图片：画面描述]、[定位：距离|地点]、[天气：天气状况|提醒]、[链接：标题|描述]、[外卖：菜名|已买单]、[撤回：消息内容]。`;
+function replyStyle(list, requests, group) {
+    const text = requests.join('\n');
+    const hints = [];
+    if (/代付|帮我付|替我付/.test(text)) hints.push('答应代付时原样带上订单商品和价格，发 [代付：商品|价格|已支付]，不要重复发起请求。');
+    if (/转账|红包|转我|转给我|给我转|打钱|收款/.test(text)) hints.push('决定转钱或发红包时发 [转账：金额|备注]，金额写数字；收下或退回对方的转账时在备注后加 |收 或 |退。');
+    if (hints.length) hints.push('以上仅限本轮确认执行的虚拟操作，必须用卡片，别只口头确认。拒绝、询问或已经回执过的不用发。');
+    const wanted = new Set();
+    const formats = [
+        ['语音', /语音|想听.{0,6}(声音|唱歌)|说给我听/, '秒数|说的话'],
+        ['图片', /图片|照片|自拍|发张图|拍给我|给我看看/, '画面描述'],
+        ['定位', /定位|发个位置|发位置/, '距离|地点'],
+        ['天气', /天气|气温/, '天气状况|提醒'],
+        ['链接', /链接|网址/, '标题|描述'],
+        ['外卖', /外卖|给我点|帮我点/, '菜名|已买单'],
+        ['撤回', /撤回/, '消息内容'],
+    ];
+    for (const [kind, pattern, fields] of formats) {
+        if (!pattern.test(text)) continue;
+        wanted.add(kind);
+        hints.push(`需要发送${kind}时才用 [${kind}：${fields}]。`);
+    }
+    if (/表情包|贴纸|发表情|来个表情/.test(text)) {
+        wanted.add('表情');
+        const names = stickerListForPrompt();
+        if (names) hints.push(names);
+    }
+    const stickers = allStickers();
+    function kindOf(value) {
+        const t = value.trim();
+        const m = t.match(/^\[?(语音|图片|定位|天气|链接|外卖|代付|转账|撤回)[：:]/);
+        if (m) return m[1];
+        if (/^\[?旁白[：:]/.test(t)) return '旁白';
+        if (/^\[?(表情包?|贴图|sticker)[：:]/i.test(t)) return '表情';
+        if (/^\[.*\]$|^\d+\./.test(t) && Object.hasOwn(stickers, t.replace(/^\[|\]$/g,'').replace(/^\d+\./,''))) return '表情';
+        return '';
+    }
+    // 最近两轮按用户发言分界，连发多条算一轮。只看当前会话。
+    let recent = false, rounds = 0, inReply = false;
+    for (let i = list.length - requests.length - 1; i >= 0; i--) {
+        if (list[i].role === 'user') { inReply = false; continue; }
+        if (!inReply && ++rounds > 2) break;
+        inReply = true;
+        const kind = kindOf(list[i].text);
+        if (kind && kind !== '旁白') { recent = true; break; }
+    }
+    const prompt = [
+        '自然接话，用角色自己的语气，平常只发文字。不要模仿历史消息里的功能格式。',
+        hints.length ? '按对方本轮的实际需要回应，不额外搭配其他功能。' :
+            recent ? '本轮只用文字回复。' : '仅在文字无法表达时偶尔用一种功能，整轮最多一次。',
+        ...hints,
+    ];
+    if (hints.length) prompt.push(group ? '功能单独一行，仍以名字和冒号开头。' : '功能单独一行，若使用手机块则去掉内层方括号。');
+    return { prompt: prompt.join('\n'), wanted, recent, kindOf };
+}
+
+// 仅处理新生成的小手机回复。保留交易卡和用户点名的内容，语音优先保留原文。
+function limitExtras(rows, style) {
+    if (!style.wanted.has('表情')) {
+        rows = rows.flatMap(row => splitStickerEdges(row.text).map(text => ({ ...row, text })));
+    }
+    const kinds = rows.map(row => style.kindOf(row.text));
+    const required = k => ['转账', '代付', '外卖', '定位', '链接', '天气'].includes(k) || style.wanted.has(k);
+    let available = !style.recent && !kinds.some(required);
+    const result = [];
+    for (const [i, row] of rows.entries()) {
+        const k = kinds[i];
+        if (!k || k === '旁白' || required(k)) { result.push(row); continue; }
+        if (available) { result.push(row); available = false; continue; }
+        if (k === '语音') {
+            const m = row.text.match(/^\[?语音[：:][^|｜]*[|｜](.+?)\]?$/);
+            if (m && m[1].trim()) result.push({ ...row, text: m[1].trim() });
+        }
+    }
+    // 模型只给了功能时至少留一条，避免空回复或只剩旁白。
+    if (result.some(row => style.kindOf(row.text) !== '旁白')) return result;
+    const first = rows.find((_, i) => kinds[i] !== '旁白');
+    return first ? [first] : rows;
 }
 
 // 仅取生成开始前连续的用户输入，避免把旧订单或生成期间新发的请求配给本轮回复。
@@ -928,7 +998,8 @@ async function askReply(targetId) {
         `${ta}是${me}手机通讯录里的另一个人（不是${charName()}），请完全以${ta}的身份说话。` +
         (ct.persona ? `\n【${ta}的人设】\n${ct.persona}\n` : '');
     const requests = currentRequests(list);
-    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${stickerListForPrompt()}${groupContext(ct)}${cardInstructions(false)}\n\n【手机里最近的对话】\n${recent}\n\n【现在轮到${ta}回复】`;
+    const style = replyStyle(list, requests, false);
+    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n【手机里最近的对话】\n${recent}\n\n${style.prompt}\n【现在轮到${ta}回复】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -944,7 +1015,7 @@ async function askReply(targetId) {
             const pure = items.filter(x => !/^\[?旁白[：:]/.test(String(x).trim()));
             if (pure.length) items = pure;
         }
-        items = completeCards(items, requests);
+        items = limitExtras(completeCards(items, requests).map(text => ({ text })), style).map(row => row.text);
         if (status) setStatus(status);
         // 生成期间用户可能翻走了，别把消息画到别人的会话里
         const visible = () => roomVisible(ct.id);
@@ -993,7 +1064,8 @@ async function askGroupReply(targetId) {
     const narr = ctNarration(ct)
         ? '可以在中间穿插旁白，单独一行写成 [旁白：内容]，写环境或某人的小动作。'
         : '不要写旁白、心理活动或动作描写，只发群里的聊天文字。';
-    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。${stickerListForPrompt()}${cardInstructions(true)}\n\n【群里最近的消息】\n${recent}\n\n【现在群里的人接话】`;
+    const style = replyStyle(list, currentRequests(list), true);
+    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n【群里最近的消息】\n${recent}\n\n${style.prompt}\n【现在群里的人接话】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -1004,6 +1076,7 @@ async function askGroupReply(targetId) {
         if (!ctNarration(ct) && rows.length) { const pure = rows.filter(r => r.who); if (pure.length) rows = pure; }
         if (!rows.length) { console.warn(`[${MODULE_NAME}] 群聊没解析出内容，原始返回：`, text); toast('warning', '没解析出内容，再点一次试试？'); return; }
         const visible = () => roomVisible(ct.id);
+        rows = limitExtras(rows, style);
         let gFirst = true; const gTick = storyTicker(0);
         for (const row of rows) {
             if (visible()) showTyping();
@@ -2165,7 +2238,7 @@ function buildPanelHTML() {
                     <option value="off">不说</option>
                   </select>
                 </div>
-                <div class="tp-hint">不说的话 TA 只能瞎编表情名。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
+                <div class="tp-hint">只有本轮提到表情包或贴纸时，才按此设置补充清单。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
                 </section>
                 <section class="tp-settings tp-pref-pane" data-pref-pane="story" hidden>
                   <div class="tp-pref-title">正文消息</div>
