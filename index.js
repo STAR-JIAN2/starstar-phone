@@ -147,8 +147,8 @@ function phoneReference(group) {
     const stickers = stickerListForPrompt();
     return `【可选格式速查 · 只供查阅】
 普通消息直接写文字。只有角色自己想使用某项功能时才查对应格式，括号里的字段换成实际内容。
-${group ? '群聊每行仍用「名字：内容」，短代码放在冒号后。' : '每条单独一行。若预设要求 [手机] 块，用 [对|内容] 包住消息，短代码去掉最外层方括号。'}
-语音 [语音：秒数|说的话]　照片 [图片：画面描述]　表情 [表情名字]
+${group ? '群聊每行仍用「名字：内容」，短代码放在冒号后。' : '每条单独一行。若预设要求 [手机] 块，用 [对|内容] 包住消息，短代码去掉最外层方括号，表情写成 [对|表情：名字]。'}
+语音 [语音：秒数|说的话]　照片 [图片：画面描述]　表情 [表情：名字]（用清单里的原名，保留“表情：”前缀，不要只写名字）
 定位 [定位：距离|地点或备注]　天气 [天气：状况|提醒]　分享 [链接：标题|描述]
 撤回 [撤回：撤回的内容]　点外卖 [外卖：菜名|已买单]
 请对方代付 [代付：商品|价格]　确认已代付 [代付：商品|价格|已支付]
@@ -614,6 +614,21 @@ function renderInline(raw, isUser) {
     return html;
 }
 
+// 兼容旧回复中丢失标记的描述性表情名。普通对白（晚安、抱抱等）仍须有标记。
+const LEGACY_STICKER_LABELS = new Set(['眼巴巴看着你的小狗', '一只淋雨小狗']);
+function stickerInfo(text, isUser, library = allStickers()) {
+    const t = text.trim();
+    const wrapped = t.match(/^\[([^\[\]\n]+)\]$/);
+    const raw = wrapped ? wrapped[1].trim() : t;
+    const label = raw.replace(/^\d+[.．、]\s*/, '');
+    const plain = label.replace(/^(?:表情包?|贴图|sticker)\s*[：:]\s*/i, '').trim();
+    const name = plain.replace(/^\d+[.．、]\s*/, '').replace(/\.(jpg|jpeg|png|gif|webp)$/i, '').trim();
+    const marked = wrapped || raw !== name || (!isUser && LEGACY_STICKER_LABELS.has(raw));
+    const key = Object.hasOwn(library, raw) ? raw : Object.hasOwn(library, plain) ? plain : name;
+    if (marked && Object.hasOwn(library, key) && library[key]) return { name: key, url: library[key] };
+    return { name: name && name !== label ? name : t, url: '' };
+}
+
 // 一段内容 → { kind, html }（先剥一层外方括号，统一判断类型，避免嵌套气泡）
 function contentToHtml(content, isUser) {
     let c = String(content).trim(); if (!c) return null;
@@ -629,21 +644,9 @@ function contentToHtml(content, isUser) {
     if (/^旁白[：:]/.test(inner)) return { kind: 'narration', html: `<div class="tp-narration">${esc(inner.replace(/^旁白[：:]\s*/, ''))}</div>` };
     if (/^撤回[：:]/.test(inner)) return { kind: 'system', html: renderInline(`[${inner}]`, isUser) };
     if (/^(语音|定位|天气|链接|图片|外卖|代付|转账)[：:]/.test(inner)) return { kind: 'component', html: renderInline(`[${inner}]`, isUser) };
-    const name = inner.replace(/^\d+\./, '');
-    const AS = allStickers();
-    // 只有 [抱抱]（带括号）或 1.害羞（正则规则里的编号写法）才算表情。
-    // 光秃秃一句「晚安」「吃饭」就是字——很多表情名本身就是日常用语。
-    if ((w || /^\d+\./.test(inner)) && AS[name]) return { kind: 'sticker', html: `<img src="${esc(AS[name])}" class="sticker-img">` };
-    // AI 常写成「表情包：摸头.jpg」「[表情：抱抱]」这种，扒掉外壳再查一次
-    const alt = name
-        .replace(/^(表情包|表情|贴图|sticker)\s*[：:]\s*/i, '')
-        .replace(/\.(jpg|jpeg|png|gif|webp)$/i, '')
-        .trim();
-    if (alt && alt !== name) {
-        if (AS[alt]) return { kind: 'sticker', html: `<img src="${esc(AS[alt])}" class="sticker-img">` };
-        // 查不到就至少别把文件名那一坨原样摆出来
-        return { kind: 'bubble', html: `<div class="bubble ${bubbleClass}">${renderInline(alt, isUser)}</div>` };
-    }
+    const sticker = stickerInfo(c, isUser);
+    if (sticker.url) return { kind: 'sticker', html: `<img src="${esc(sticker.url)}" alt="${esc(sticker.name)}" class="sticker-img">` };
+    c = sticker.name;
     return { kind: 'bubble', html: `<div class="bubble ${bubbleClass}">${renderInline(c, isUser)}</div>` };
 }
 
@@ -757,7 +760,7 @@ function appendRow(isUser, r, mid, who, noTag) {
 // 「好啦[抱抱]」「[亲亲]晚安」：开头结尾的表情拆出来单独显示，别和文字挤在一个气泡里
 function splitStickerEdges(text) {
     const AS = allStickers();
-    const isSt = n => !!AS[String(n).replace(/^\d+\./, '').trim()];
+    const isSt = n => !!stickerInfo('[' + n + ']', false, AS).url;
     let rest = String(text).trim();
     const lead = [], trail = [];
     let m;
@@ -1637,8 +1640,7 @@ function previewText(m) {
     if (/^\[?代付[：:].*[|｜]\s*已(支付|付款|代付|买单)\s*\]?$/.test(t)) return '[代付已支付]';
     const comp = t.match(/^\[?(语音|定位|天气|链接|图片|外卖|代付|转账)[：:]/);
     if (comp) return PREVIEW_MAP[comp[1]];
-    const bare = t.replace(/^\[|\]$/g, '');
-    if (allStickers()[bare]) return '[表情]';
+    if (stickerInfo(t, m.role === 'user').url) return '[表情]';
     return t.replace(/\s+/g, ' ').slice(0, 22);
 }
 function lastActive(ct) { const l = chatOf(ct.id); const last = l[l.length - 1]; return last ? last.ts : (ct.createdAt || 0); }
