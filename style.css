@@ -435,3 +435,15 @@
 .tp-root .tp-pref-pane .tp-mem-btn { color: #a84967; }
 .tp-root .tp-pref-pane .tp-danger { color: #bc354e; }
 .tp-root .phone-header:has([data-act="settings-home"]) .contact-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 轻量回复条目 */
+.tp-root .tp-rule { margin: 0 0 9px; border-radius: 13px; background: #ffffff94; border: 1px solid #fff9; padding: 0 10px; color: #614655; font-size: 13px; }
+.tp-root .tp-rule summary { display: flex; align-items: center; gap: 5px; padding: 11px 0; cursor: pointer; list-style: none; }
+.tp-root .tp-rule summary::after { content: '›'; color: #a34f68; font-size: 17px; }
+.tp-root .tp-rule[open] summary::after { transform: rotate(90deg); }
+.tp-root .tp-rule summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-root .tp-rule summary small { margin-left: auto; white-space: nowrap; font-size: 11px; color: #914a60; background: #ffe8ee; border-radius: 10px; padding: 2px 7px; }
+.tp-root .tp-rule .tp-set-input { margin: 6px 0 0; display: block; }
+.tp-root .tp-rule textarea.tp-set-input { height: 120px; resize: vertical; padding: 7px; line-height: 1.55; font-size: 13px; }
+.tp-root .tp-rule .tp-rule-on { width: 17px; height: 17px; accent-color: #cc6482; }
+.tp-root .tp-rule-remove { display: block; margin: 5px auto; padding: 6px; border: 0; background: transparent; color: #ae3452; font: inherit; cursor: pointer; }

@@ -89,6 +89,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     storyTime: true,                                     // 手机里显示剧情时间（AI 报的），关了就用现实时间
     crossMemory: true,                                   // 群聊记得私聊、私聊记得群聊
     crossCount: 6,                                       // 交叉带过去几条
+    phoneMode: 'lite', phoneRules: null,
     tellStickers: 'all',                                 // 告诉 AI 哪些表情可用：all 全部 / custom 只补自定义 / off 不说
 });
 
@@ -919,16 +920,109 @@ function hideTyping() { const t = document.getElementById('tp-typing'); if (t) t
    强预设＋推理模型一次能写一两分钟，偶尔还会整个挂住不返回。挂住的话 generating
    永远不复位，之后点什么都没反应，只能刷新。所以包一层超时：到点了停掉酒馆的生成、
    复位状态，让用户能重来。 */
+/* 轻量模式只用于点 ➤ 的私聊和群聊。正文、朋友圈及记忆总结沿用各自原来的通道。 */
+function initialPhoneRules() {
+    return [
+        { title: '角色与关系', scope: 'all', enabled: true, text: '依据角色卡、世界书和已经发生的事判断当下的关系与反应。不要无故把关心写成命令、占有、威胁或强制，把普通互动升级成争风吃醋。避免套用霸总台词、油腻情话和性暗示。' },
+        { title: '线下互动边界', scope: 'scene', enabled: true, text: '动作和情绪要接得上当前场景。只写自己能做的事，给对方留出回应空间，不替对方决定动作、感受或同意。尊重拒绝和迟疑，不擅自推进亲密接触。' },
+    ];
+}
+function phoneRules(settings) {
+    return Array.isArray(settings.phoneRules) ? settings.phoneRules : initialPhoneRules();
+}
+function supportsLite(c) {
+    return ['generateRaw', 'getWorldInfoPrompt', 'getCharacterCardFields'].every(k => typeof c[k] === 'function');
+}
+function liteStory(c) {
+    const lines = [];
+    for (let i = c.chat.length - 1; i >= 0 && lines.length < 6; i--) {
+        const m = c.chat[i];
+        if (!m || m.is_system || m.extra?.isSmallSys) continue;
+        const visible = maskNonStory(m.mes || '').replace(/```(?:html|css|javascript|js)\b[\s\S]*?```/gi, '')
+            .replace(/<(script|style|sp|plan|summary|状态栏|摘要)(?:\s[^>]*)?>[\s\S]*?<\/\1>/gi, '');
+        const body = Array.from(visible.matchAll(/<content>([\s\S]*?)<\/content>/gi), match => match[1]).join('\n') || visible;
+        const text = body.replace(/:::newspaper[^\n]*/gi, '').replace(/<[^<>\n]+>/g, ' ').trim();
+        if (text) lines.unshift((m.name || (m.is_user ? c.name1 : c.name2)) + '：' + text.slice(-1200));
+    }
+    return lines;
+}
+async function liteWorld(c, fields, scan) {
+    // 沿用酒馆的静默触发器、角色绑定、关键词和预算；只试算，不推进条目的计时。
+    const budget = Number(c.mainApi === 'openai' ? c.chatCompletionSettings?.openai_max_context : c.maxContext) || 8192;
+    const key = '2_floating_prompt';
+    const notes = c.extensionPrompts;
+    const before = notes?.[key];
+    let wi;
+    try {
+        wi = await c.getWorldInfoPrompt(scan, budget, true, {
+            trigger: 'quiet', personaDescription: fields.persona || '', characterDescription: fields.description || '',
+            characterPersonality: fields.personality || '', characterDepthPrompt: fields.charDepthPrompt || '',
+            scenario: fields.scenario || '', creatorNotes: fields.creatorNotes || '',
+        });
+    } finally {
+        // 一些酒馆版本试算也会把世界书写回作者注。只还原本次扫描产生的拼接。
+        if (notes && before && notes[key] !== before && wi) {
+            const joined = [(wi.anBefore || []).join('\n'), before.value, (wi.anAfter || []).join('\n')].join('\n').replace(/(^\n)|(\n$)/g, '');
+            if (notes[key]?.value === joined) notes[key] = before;
+        }
+    }
+    const parts = [wi.worldInfoBefore, wi.worldInfoAfter, ...(wi.worldInfoExamples || []).map(x => x.content),
+        ...(wi.worldInfoDepth || []).flatMap(x => x.entries || []), ...(wi.anBefore || []), ...(wi.anAfter || [])];
+    return [...new Set(parts.filter(Boolean))].join('\n') || wi.worldInfoString || '';
+}
+async function liteMessages(c, ct, quiet) {
+    const fields = c.getCharacterCardFields();
+    const story = liteStory(c);
+    const mobile = chatOf(ct.id).slice(-24).map(m => m.text);
+    const summary = isCharContact(ct) ? phoneMem().summary : '';
+    const scope = ctNarration(ct) ? 'scene' : 'online';
+    const rules = phoneRules(getSettings()).filter(r => r.enabled && (r.scope === 'all' || r.scope === scope) && r.text.trim())
+        .map(r => r.text.trim()).join('\n');
+    // 保留最新正文与手机上下文供浅层关键词扫描，避免被连续短消息挤出扫描范围。
+    const scan = story.slice().reverse();
+    if (mobile.length) scan.unshift(mobile.join('\n'));
+    const world = await liteWorld(c, fields, scan);
+    const section = (title, body) => body?.trim() ? '【' + title + '】\n' + body.trim() : '';
+    const system = [
+        '这是小手机聊天。角色资料和剧情只提供背景，按本轮手机任务指定的人物和格式回应，不续写正文、状态栏或小剧场。',
+        section('角色资料 · ' + c.name2, [fields.description, fields.personality, fields.charDepthPrompt].filter(Boolean).join('\n')),
+        section('用户资料 · ' + c.name1, fields.persona), section('场景', fields.scenario),
+        section('世界书', world), section('手机记忆', summary && !world.includes(summary) ? summary : ''),
+        section('近期正文', story.join('\n')),
+        '遵循世界书中的角色设定与语言习惯。若格式冲突，按本轮手机要求分行回复，不复述用户消息，不输出整段手机界面。' +
+            (scope === 'scene' ? '旁白开启，可用 [旁白：内容] 单独一行写动作或环境。' : '旁白已关闭，只发聊天消息。'),
+        section('本轮聊天约定', rules),
+    ].filter(Boolean).join('\n\n');
+    return [{ role: 'system', content: system }, { role: 'user', content: quiet }];
+}
+async function generatePhoneReply(ct, quiet) {
+    const c = ctx();
+    if (getSettings().phoneMode === 'full') return quietGen({ quietPrompt: quiet });
+    if (!supportsLite(c)) {
+        toast('warning', '当前酒馆缺少轻量接口，本次使用完整模式');
+        return quietGen({ quietPrompt: quiet });
+    }
+    const epoch = state.epoch;
+    const prompt = await liteMessages(c, ct, quiet);
+    if (state.epoch !== epoch || ctx().chatId !== c.chatId) return '';
+    // 不自动重发失败的请求，以免重复计费。
+    return withGenTimeout(c, () => c.generateRaw({ prompt, responseLength: 2048, trimNames: false }));
+}
+
 const GEN_TIMEOUT = 5 * 60 * 1000;
-async function quietGen(opts) {
-    const c = ctx(); let timer;
+function quietGen(opts) {
+    const c = ctx();
+    return withGenTimeout(c, () => c.generateQuietPrompt(opts));
+}
+async function withGenTimeout(c, run) {
+    let timer;
     const timeout = new Promise((_, rej) => {
         timer = setTimeout(() => {
             try { if (typeof c.stopGeneration === 'function') c.stopGeneration(); } catch (e) { /* 停不掉也要复位 */ }
             rej(new Error('tp-timeout'));
         }, GEN_TIMEOUT);
     });
-    try { return await Promise.race([c.generateQuietPrompt(opts), timeout]); }
+    try { return await Promise.race([run(), timeout]); }
     finally { clearTimeout(timer); }
 }
 const isTimeout = e => e && e.message === 'tp-timeout';
@@ -1001,9 +1095,9 @@ async function askReply(targetId) {
         `${ta}是${me}手机通讯录里的另一个人（不是${charName()}），请完全以${ta}的身份说话。` +
         (ct.persona ? `\n【${ta}的人设】\n${ct.persona}\n` : '');
     const requests = currentRequests(list);
-    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n${phoneReference(false)}\n\n【手机里最近的对话】\n${recent}\n\n${CHAT_STYLE}${phoneMetaPrompt(ct)}\n【现在轮到${ta}回复】`;
+    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，聊天气泡不加引号。${groupContext(ct)}\n\n${phoneReference(false)}\n\n【手机里最近的对话】\n${recent}\n\n${CHAT_STYLE}${phoneMetaPrompt(ct)}\n【现在轮到${ta}回复】`;
     try {
-        const raw = await quietGen({ quietPrompt: quiet });
+        const raw = await generatePhoneReply(ct, quiet);
         hideTyping();
         const text = stripPreset(raw);
         if (!alive()) { console.warn(`[${MODULE_NAME}] 生成期间换了聊天，这次回复丢弃`); return; }
@@ -1073,7 +1167,7 @@ async function askGroupReply(targetId) {
         : '不要写旁白、心理活动或动作描写，只发群里的聊天文字。';
     const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n${phoneReference(true)}\n\n【群里最近的消息】\n${recent}\n\n${CHAT_STYLE}${phoneMetaPrompt(ct)}\n【现在群里的人接话】`;
     try {
-        const raw = await quietGen({ quietPrompt: quiet });
+        const raw = await generatePhoneReply(ct, quiet);
         hideTyping();
         const text = stripPreset(raw);
         if (!alive()) { console.warn(`[${MODULE_NAME}] 生成期间换了聊天，这次群聊回复丢弃`); return; }
@@ -1954,6 +2048,70 @@ function closeAllMenus() {
 }
 
 /* ---------- 设置 ---------- */
+function ruleEditor(rule, open = false) {
+    const item = document.createElement('details');
+    item.className = 'tp-rule';
+    item.open = open;
+    item.innerHTML = `<summary><span></span><small></small></summary>
+        <label class="tp-set-row">启用本条<input type="checkbox" class="tp-rule-on"></label>
+        <input class="tp-set-input tp-rule-title" aria-label="条目名称" placeholder="条目名称">
+        <select class="tp-set-input tp-rule-scope" aria-label="生效场景">
+            <option value="all">通用</option><option value="online">仅线上（旁白关）</option><option value="scene">仅线下（旁白开）</option>
+        </select>
+        <textarea class="tp-set-input tp-rule-text" aria-label="提示词内容" placeholder="写下想让角色遵循的规则…"></textarea>
+        <button type="button" class="tp-rule-remove">删除条目</button>`;
+    const on = item.querySelector('.tp-rule-on'), title = item.querySelector('.tp-rule-title'), scope = item.querySelector('select');
+    on.checked = rule.enabled;
+    title.value = rule.title;
+    scope.value = rule.scope;
+    item.querySelector('textarea').value = rule.text;
+    const update = () => {
+        item.querySelector('summary span').textContent = title.value.trim() || '未命名条目';
+        item.querySelector('summary small').textContent = on.checked ? ({all:'通用',online:'线上',scene:'线下'})[scope.value] : '已关闭';
+    };
+    item.addEventListener('input', update);
+    update();
+    return item;
+}
+function loadReplyOptions(prefs, s) {
+    const mode = prefs.querySelector('#tp-reply-mode');
+    mode.value = s.phoneMode === 'full' ? 'full' : 'lite';
+    prefs.querySelector('#tp-lite-options').hidden = mode.value === 'full';
+    prefs.querySelector('#tp-full-info').hidden = mode.value !== 'full';
+    prefs.querySelector('#tp-rule-list').replaceChildren(...phoneRules(s).map(r => ruleEditor(r)));
+}
+function saveReplyOptions(prefs, s) {
+    s.phoneMode = prefs.querySelector('#tp-reply-mode').value;
+    s.phoneRules = Array.from(prefs.querySelectorAll('.tp-rule'), el => ({
+        enabled: el.querySelector('.tp-rule-on').checked,
+        title: el.querySelector('.tp-rule-title').value.trim(),
+        scope: el.querySelector('select').value,
+        text: el.querySelector('textarea').value.trim(),
+    }));
+}
+function bindReplyOptions(prefs) {
+    const mode = prefs.querySelector('#tp-reply-mode'), list = prefs.querySelector('#tp-rule-list');
+    mode.addEventListener('change', () => {
+        prefs.querySelector('#tp-lite-options').hidden = mode.value === 'full';
+        prefs.querySelector('#tp-full-info').hidden = mode.value !== 'full';
+    });
+    const changed = () => mode.dispatchEvent(new Event('input', { bubbles: true }));
+    prefs.querySelector('#tp-rule-add').addEventListener('click', () => {
+        const item = ruleEditor({ enabled:true, title:'', scope:'all', text:'' }, true);
+        list.append(item);
+        item.querySelector('.tp-rule-title').focus();
+        changed();
+    });
+    list.addEventListener('click', e => {
+        const remove = e.target.closest('.tp-rule-remove');
+        if (!remove) return;
+        const item = remove.closest('.tp-rule');
+        if (item.querySelector('textarea').value.trim() && !window.confirm('删除这条提示词？点保存后生效。')) return;
+        item.remove();
+        changed();
+    });
+}
+
 function applySettings() {
     const s = getSettings();
     const phone = document.querySelector('#tp-panel .cute-phone-container'); if (phone) phone.style.fontFamily = fontFamily(s.font);
@@ -1993,11 +2151,12 @@ function applySettings() {
         if (uh) uh.textContent = !hasCleanChannel()
             ? '这个酒馆版本没提供干净通道，只能跟随预设。'
             : (profs.length
-                ? '总结记忆、生成NPC 会走这个接口，绕开你的预设和聊天历史。聊天回复不受影响，还是走预设。'
+                ? '总结记忆、生成NPC 会走这个接口，绕开你的预设和聊天历史。聊天回复另见「回复与提示词」。'
                 : '没找到连接配置。在酒馆的 API 连接页建一个 Connection Profile，这里就能选了。');
     }
     const prefs = q('.tp-pref-root');
     if (prefs) {
+        loadReplyOptions(prefs, s);
         delete prefs.dataset.dirty;
         q('#tp-save').textContent = '保存设置';
     }
@@ -2007,6 +2166,7 @@ function applySettings() {
 function saveFromForm() {
     const s = getSettings(); const q = sel => document.querySelector('#tp-panel ' + sel);
     const pc = charSet();   // 这几项写进「这张卡」的那份
+    saveReplyOptions(q('.tp-pref-root'), s);
     pc.charAvatar = q('#tp-set-char').value.trim() || DEFAULT_CHAR_AVATAR;
     s.userAvatar = q('#tp-set-user').value.trim() || DEFAULT_USER_AVATAR;
     pc.wallpaper = q('#tp-set-wall').value.trim() || DEFAULT_WALLPAPER;
@@ -2204,6 +2364,7 @@ function buildPanelHTML() {
                   <div class="tp-pref-list">
                   <button type="button" class="tp-pref-link" data-pref="look"><strong>我的外观<small>我的头像、字体和功能图标</small></strong></button>
                   <button type="button" class="tp-pref-link" data-pref="sticker"><strong>表情管理<small>添加贴纸、设置 AI 可用的表情</small></strong></button>
+                  <button type="button" class="tp-pref-link" data-pref="reply"><strong>回复与提示词<small>轻量模式、完整模式和自定义条目</small></strong></button>
                   <button type="button" class="tp-pref-link" data-pref="story"><strong>正文与聊天<small>消息接管、剧情时间、群聊与私聊</small></strong></button>
                   <button type="button" class="tp-pref-link" data-pref="memory"><strong>记忆与接口<small>自动总结、世界书和工具接口</small></strong></button>
                   </div>
@@ -2249,6 +2410,20 @@ function buildPanelHTML() {
                   </select>
                 </div>
                 <div class="tp-hint">每轮都会提供功能格式。这里选择额外附上的表情名称清单。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
+                </section>
+                <section class="tp-settings tp-pref-pane" data-pref-pane="reply" hidden>
+                  <label class="tp-set-label" for="tp-reply-mode">私聊与群聊 · 点 ➤ 回复</label>
+                  <select class="tp-set-input" id="tp-reply-mode">
+                    <option value="lite">轻量模式</option><option value="full">完整模式</option>
+                  </select>
+                  <div id="tp-full-info" class="tp-hint" hidden>沿用酒馆正文预设。轻量条目会保留，在此模式下不生效。</div>
+                  <div id="tp-lite-options">
+                    <div class="tp-hint">沿用当前模型，跳过正文预设。带入人设、已激活的世界书、近期剧情与手机对话。</div>
+                    <div class="tp-pref-title">轻量提示词</div>
+                    <div class="tp-hint">点开条目即可编辑。所有角色卡共用，按各自的旁白开关区分线上和线下。</div>
+                    <div id="tp-rule-list"></div>
+                    <button type="button" id="tp-rule-add" class="tp-mem-btn">＋ 添加条目</button>
+                  </div>
                 </section>
                 <section class="tp-settings tp-pref-pane" data-pref-pane="story" hidden>
                   <div class="tp-pref-title">正文消息</div>
@@ -2358,11 +2533,12 @@ function bindEvents() {
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const t = input.value.trim(); if (t) { pushUser(t); input.value = ''; } } });
     panel.querySelectorAll('.tp-nav-item').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.tab)));
     const prefs = panel.querySelector('.tp-pref-root');
+    bindReplyOptions(prefs);
     prefs.querySelectorAll('.tp-pref-link').forEach(link => {
         link.addEventListener('click', () => showPreference(link.dataset.pref));
     });
     prefs.addEventListener('input', e => {
-        if (e.target.matches('.tp-set-input:not(.tp-sticker-in)')) {
+        if (e.target.matches('.tp-set-input:not(.tp-sticker-in), .tp-rule-on')) {
             prefs.dataset.dirty = '1';
             prefs.querySelector('#tp-save').textContent = '保存全部更改';
         }
