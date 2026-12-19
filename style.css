@@ -368,7 +368,8 @@
 .tp-root .tp-gtag { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 7px; background: rgba(255,143,171,0.16); color: #ff8fab; font-size: 9px; font-weight: normal; vertical-align: middle; }
 
 /* 群里气泡上方的说话人 */
-.tp-root .tp-speaker { display: table; font-size: 9px; color: #8f8286; margin: 0 0 3px 4px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: 'Xiaolai SC', sans-serif; }
+.tp-root .msg-inner:has(> .tp-speaker) { flex-direction: column; align-items: flex-start; }
+.tp-root .tp-speaker { box-sizing: border-box; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 1.4; color: #8f8286; margin: 0 0 4px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: 'Xiaolai SC', sans-serif; }
 .tp-root .msg-row.right .tp-speaker { text-align: right; margin: 0 4px 3px auto; }
 
 /* ＋ 里的两个选项 */
