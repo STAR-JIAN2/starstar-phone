@@ -142,58 +142,21 @@ function sv(key) {
 }
 
 function allStickers() { const cs = getSettings().customStickers; return { ...STICKERS, ...(cs && typeof cs === 'object' ? cs : {}) }; }
-// 只调整生成提示，不截断角色实际发出的消息。
-function replyStyle(list, requests, group) {
-    const text = requests.join('\n');
-    const hints = [];
-    if (/代付|帮我付|替我付/.test(text)) hints.push('答应代付时原样带上订单商品和价格，发 [代付：商品|价格|已支付]，不要重复发起请求。');
-    if (/转账|红包|转我|转给我|给我转|打钱|收款/.test(text)) hints.push('决定转钱或发红包时发 [转账：金额|备注]，金额写数字；收下或退回对方的转账时在备注后加 |收 或 |退。');
-    if (hints.length) hints.push('以上仅限本轮确认执行的虚拟操作，必须用卡片，别只口头确认。拒绝、询问或已经回执过的不用发。');
-    const formats = [
-        ['定位', /定位|发个位置|发位置/, '距离|地点'],
-        ['天气', /天气|气温/, '天气状况|提醒'],
-        ['链接', /链接|网址/, '标题|描述'],
-        ['外卖', /外卖|给我点|帮我点/, '菜名|已买单'],
-        ['撤回', /撤回/, '消息内容'],
-    ];
-    for (const [kind, pattern, fields] of formats) {
-        if (!pattern.test(text)) continue;
-        hints.push(`需要发送${kind}时才用 [${kind}：${fields}]。`);
-    }
-    if (/表情包|贴纸|发表情|来个表情/.test(text)) {
-        const names = stickerListForPrompt();
-        if (names) hints.push(names);
-    }
-    const stickers = allStickers();
-    function kindOf(value) {
-        const t = value.trim();
-        const m = t.match(/^\[?(语音|图片|定位|天气|链接|外卖|代付|转账|撤回)[：:]/);
-        if (m) return m[1];
-        if (/^\[?旁白[：:]/.test(t)) return '旁白';
-        if (/^\[?(表情包?|贴图|sticker)[：:]/i.test(t)) return '表情';
-        if (/^\[.*\]$|^\d+\./.test(t) && Object.hasOwn(stickers, t.replace(/^\[|\]$/g,'').replace(/^\d+\./,''))) return '表情';
-        return '';
-    }
-    // 最近两轮按用户发言分界，连发多条算一轮。只看当前会话。
-    let recent = false, rounds = 0, inReply = false;
-    for (let i = list.length - requests.length - 1; i >= 0; i--) {
-        if (list[i].role === 'user') { inReply = false; continue; }
-        if (!inReply && ++rounds > 2) break;
-        inReply = true;
-        const kind = kindOf(list[i].text);
-        if (kind && kind !== '旁白') { recent = true; break; }
-    }
-    const prompt = [
-        '像平时发消息那样接话，遵循角色自己的聊天习惯。大多数时候发几句文字就够了，不要轮流展示功能，也不用每次都配表情或撤回。',
-        '偶尔遇到真想给对方看的画面，或者有想让对方听见的语气，可以自己分享，不用等对方开口。若声音和画面各有内容，可以连着发，别把同一句话重复几遍。尊重对方明确说出的偏好。',
-        recent ? '最近已经用过手机功能了，这次以文字为主，除非有新的分享理由或对方有要求。' : '',
-        ...hints,
-        '可选格式：[语音：秒数|说的话]、[图片：画面描述]。' +
-            (group ? '每条另起一行，仍以名字和冒号开头。' : '每条另起一行，若使用手机块则去掉内层方括号。'),
-    ];
-    return prompt.filter(Boolean).join('\n');
+// 格式放在对话之前，私聊和群聊共享。是否使用由角色根据情境决定。
+function phoneReference(group) {
+    const stickers = stickerListForPrompt();
+    return `【可选格式速查 · 只供查阅】
+普通消息直接写文字。只有角色自己想使用某项功能时才查对应格式，括号里的字段换成实际内容。
+${group ? '群聊每行仍用「名字：内容」，短代码放在冒号后。' : '每条单独一行。若预设要求 [手机] 块，用 [对|内容] 包住消息，短代码去掉最外层方括号。'}
+语音 [语音：秒数|说的话]　照片 [图片：画面描述]　表情 [表情名字]
+定位 [定位：距离|地点或备注]　天气 [天气：状况|提醒]　分享 [链接：标题|描述]
+撤回 [撤回：撤回的内容]　点外卖 [外卖：菜名|已买单]
+请对方代付 [代付：商品|价格]　确认已代付 [代付：商品|价格|已支付]
+转账或红包 [转账：金额|备注]　收款 [转账：金额|备注|收]　退回 [转账：金额|备注|退]
+虚拟交易由角色自行决定。若确实执行，用对应卡片表达，金额写数字，回执沿用原订单信息。询问、拒绝、还没执行或已回执过的不用发完成卡。${stickers}`;
 }
 
+const CHAT_STYLE = '按角色的性格、关系和眼下的情境自然接话。平常只发文字就很好，连续很多轮纯文字也很自然。想分享时可以主动发，不用等对方开口；同一件事有不同内容想表达时，也可以一起发。没有使用次数或搭配要求，不必展示功能、轮流尝试或模仿之前的消息形式。';
 // 仅取生成开始前连续的用户输入，避免把旧订单或生成期间新发的请求配给本轮回复。
 function currentRequests(list) {
     const rows = [];
@@ -214,10 +177,10 @@ function completeCards(items, requests) {
         const [, product, price] = orders[0];
         extra.push(`[代付：${product}|${price}|已支付]`);
     }
-    if (!/转账[：:]/.test(reply) && requests.some(t => /红包|转账|转我|转给我|给我转|打钱/.test(t) && !/^\[?转账[：:]/.test(t))) {
+    if (!/转账[：:]/.test(reply)) {
         for (const t of plain) {
             if (!confirmed(t)) continue;
-            const m = t.match(/^(?:我)?(?:刚刚?|已经|已)?(?:给你转了|转给你了?|给你发了(?:个)?红包|转了)\s*[¥￥]?(\d+(?:\.\d{1,2})?)(?![\d.,，]?\d|万|千|亿|次|个|%)/);
+            const m = t.match(/^(?:我)?(?:刚刚?|已经|已)?(?:给你转了|转给你了?|给你发了(?:个)?红包)\s*[¥￥]?(\d+(?:\.\d{1,2})?)(?![\d.,，]?\d|万|千|亿|次|个|%)/);
             if (!m || Number(m[1]) <= 0) continue;
             const note = t.match(/备注[：:是\s]*([^，。！？!?,\s|\[\]]{1,24})/);
             extra.push(`[转账：${m[1]}|${note ? note[1] : '给你'}]`);
@@ -237,11 +200,11 @@ function stickerListForPrompt() {
         const cs = s.customStickers || {};
         const names = Object.keys(cs);
         if (!names.length) return '';
-        return `\n\n【除了角色卡里列的那些，还可以发这几个表情】\n${names.join('、')}\n发法一样，单独一行写 [名字]。`;
+        return `\n\n【补充表情名】\n${names.join('、')}`;
     }
     const names = Object.keys(allStickers());
     if (!names.length) return '';
-    return `\n\n【可以发的表情】\n${names.join('、')}\n想发表情就单独一行写 [名字]，名字必须是上面列表里的原话。不要自己编表情，也不要写成"表情包：xxx.jpg"这种。`;
+    return `\n\n【可用表情名】\n${names.join('、')}`;
 }
 
 /* ---------- 联系人 / 多会话 ---------- */
@@ -970,8 +933,7 @@ async function askReply(targetId) {
         `${ta}是${me}手机通讯录里的另一个人（不是${charName()}），请完全以${ta}的身份说话。` +
         (ct.persona ? `\n【${ta}的人设】\n${ct.persona}\n` : '');
     const requests = currentRequests(list);
-    const style = replyStyle(list, requests, false);
-    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n【手机里最近的对话】\n${recent}\n\n${style}\n【现在轮到${ta}回复】`;
+    const quiet = `以下是${ta}和${me}正在用手机聊天的场景。${who}请只以${ta}的身份、用适合手机即时通讯的口吻回复${me}的最新消息。可以分多条，每条单独占一行。${narr}不要复述${me}说的话，不要加引号或旁白式叙述。${groupContext(ct)}\n\n${phoneReference(false)}\n\n【手机里最近的对话】\n${recent}\n\n${CHAT_STYLE}\n【现在轮到${ta}回复】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -1036,8 +998,7 @@ async function askGroupReply(targetId) {
     const narr = ctNarration(ct)
         ? '可以在中间穿插旁白，单独一行写成 [旁白：内容]，写环境或某人的小动作。'
         : '不要写旁白、心理活动或动作描写，只发群里的聊天文字。';
-    const style = replyStyle(list, currentRequests(list), true);
-    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n【群里最近的消息】\n${recent}\n\n${style}\n【现在群里的人接话】`;
+    const quiet = `这是一个手机群聊「${ctName(ct)}」，${me}也在群里。\n\n【群成员】\n${roster}${privateContext(ct)}\n\n请让群里的人接${me}的话。可以只有一个人说，也可以几个人你一言我一语。总共 2 到 6 条。\n严格按这个格式，每行一条，名字必须是上面列出来的那几个：\n名字：内容\n${narr}\n不要替${me}说话，不要加引号。\n\n${phoneReference(true)}\n\n【群里最近的消息】\n${recent}\n\n${CHAT_STYLE}\n【现在群里的人接话】`;
     try {
         const raw = await quietGen({ quietPrompt: quiet });
         hideTyping();
@@ -2209,7 +2170,7 @@ function buildPanelHTML() {
                     <option value="off">不说</option>
                   </select>
                 </div>
-                <div class="tp-hint">只有本轮提到表情包或贴纸时，才按此设置补充清单。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
+                <div class="tp-hint">每轮都会提供功能格式。这里选择额外附上的表情名称清单。如果你的角色卡里已经写了一份表情清单，选「只补我加的」最省——卡里那份管内置的，扩展只补卡不可能知道的自定义表情。<b>注意</b>：这只影响点 ➤ 让 TA 回复那条路；TA 在正文里主动发消息时用的是角色卡，所以卡里那份清单别删。</div>
                 </section>
                 <section class="tp-settings tp-pref-pane" data-pref-pane="story" hidden>
                   <div class="tp-pref-title">正文消息</div>
