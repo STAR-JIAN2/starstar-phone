@@ -1,7 +1,7 @@
 /* ============================================================
  * 星星小手机 · SillyTavern 扩展
  * 会话列表 / 多 NPC / 群聊 / 朋友圈 / 分层设置 / 记忆回流
- * v0.15.12
+ * v0.16.0
  * ============================================================ */
 
 const MODULE_NAME = 'tavern_phone';
@@ -10,8 +10,15 @@ const MEM_KEY = 'tp_mem';                 // 手机记忆元数据（按聊天�
 const MEM_MARKER = '📱手机记忆';           // 世界书里那条固定条目的标记
 const DEFAULT_CHAR_AVATAR = 'https://card-site-c1a.pages.dev/api/file/media/2026-09-11/5d35a7b2-4d6d-4faa-ad9f-55e3d1db3608.png';
 const DEFAULT_USER_AVATAR = 'https://cdn.imgos.cn/vip/2026/01/15/6968e2c3734e9.png';
-const DEFAULT_WALLPAPER = 'https://free.picui.cn/free/20260610/0b069700b5e8e5a78a3e61c7b9bb0269.png';
-const DEFAULT_NPC_AVATAR = 'https://card-site-c1a.pages.dev/api/file/media/2026-09-11/5d35a7b2-4d6d-4faa-ad9f-55e3d1db3608.png';
+const DEFAULT_WALLPAPER = 'https://card-site-c1a.pages.dev/api/file/media/2026-09-11/dfc7f622-f6a1-41f9-afb1-861a1720baad.png';
+const DEFAULT_NPC_AVATAR = DEFAULT_CHAR_AVATAR;
+
+// 旧版把默认图片也存进了角色设置和联系人，只替换这两个旧地址。
+function resolvePhoneImage(key, url) {
+    if (key === 'charAvatar' && url === 'https://free.picui.cn/free/20260610/b7d5c7fcb9365c7cef1961db1a70a92e.png') return DEFAULT_CHAR_AVATAR;
+    if ((key === 'wallpaper' || key === 'momentsCover') && url === 'https://free.picui.cn/free/20260610/0b069700b5e8e5a78a3e61c7b9bb0269.png') return DEFAULT_WALLPAPER;
+    return url;
+}
 
 const CONTACTS_KEY = 'tp_contacts';       // 联系人列表（按本轮聊天隔离，和手机聊天一致）
 const CHATS_KEY = 'tp_chats';             // { 联系人id: [消息] }
@@ -78,7 +85,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     font: 'default', narration: false, statusText: '在线', globalEnabled: true, fabX: null, fabY: null,
     memEnabled: true, memTarget: 'chat', memEvery: 6,   // 记忆回流：开关 / 目标世界书 / 每几条总结
     customStickers: {},                                  // 自定义表情：{名字: 图片URL}
-    momentsCover: 'https://free.picui.cn/free/20260610/0b069700b5e8e5a78a3e61c7b9bb0269.png',
+    momentsCover: DEFAULT_WALLPAPER,
     actionIcons: {},                                     // 功能区图标覆盖：{ voice: 'https://…' }
     perChar: {},                                         // 每张角色卡各自的那份：{ 卡标识: { charAvatar, wallpaper, … } }
     utilProfile: '',                                     // 工具调用（总结/生成NPC）走哪个连接配置，空＝跟随当前预设
@@ -138,9 +145,8 @@ function charSet() {
 // 取一个「这张卡的」值；这张卡没设过就退回全局默认
 function sv(key) {
     const v = charSet()[key];
-    if (v === undefined || v === null) return getSettings()[key];
-    if (typeof v === 'string' && !v.trim()) return getSettings()[key];
-    return v;
+    const empty = v == null || (typeof v === 'string' && !v.trim());
+    return resolvePhoneImage(key, empty ? getSettings()[key] : v);
 }
 
 function allStickers() { const cs = getSettings().customStickers; return { ...STICKERS, ...(cs && typeof cs === 'object' ? cs : {}) }; }
@@ -238,7 +244,7 @@ function isCharContact(ct) { return !!ct && ct.id === CHAR_ID; }
 // 分层取值：联系人自己填了就用自己的，留空就往上一层（这张卡 → 全局）要
 function ctName(ct) { return (ct && ct.name) || (isCharContact(ct) ? charName() : 'TA'); }
 function ctAvatar(ct) {
-    if (ct && ct.avatar) return ct.avatar;
+    if (ct && ct.avatar) return resolvePhoneImage('charAvatar', ct.avatar);
     if (isGroup(ct)) { const m = groupMembers(ct)[0]; return m ? ctAvatar(m) : DEFAULT_NPC_AVATAR; }
     return isCharContact(ct) ? sv('charAvatar') : DEFAULT_NPC_AVATAR;
 }
@@ -252,7 +258,7 @@ function ctAvatarHTML(ct, cls) {
 }
 function ctStatusLine(ct) { return isGroup(ct) ? `${groupMembers(ct).length} 人` : ctStatus(ct); }
 function ctUserAvatar(ct) { return (ct && ct.userAvatar) || getSettings().userAvatar; }
-function ctWallpaper(ct) { return (ct && ct.wallpaper) || sv('wallpaper'); }
+function ctWallpaper(ct) { return resolvePhoneImage('wallpaper', ct && ct.wallpaper) || sv('wallpaper'); }
 // 蒙层百分比。null/空＝跟着这张卡
 function normDim(v) { if (v === '' || v == null) return null; const n = parseInt(v, 10); return Number.isFinite(n) ? clamp(n, 0, 60) : null; }
 function cardWallDim() { return normDim(sv('wallDim')) || 0; }
@@ -2662,7 +2668,7 @@ function init() {
     });
     // 接口自检（打印到控制台，方便排查回流问题）
     const wiApi = ['loadWorldInfo', 'saveWorldInfo', 'getWorldInfoNames', 'updateWorldInfoList'].map(k => `${k}:${typeof c[k] === 'function' ? '✓' : '✗'}`).join(' ');
-    console.log(`[${MODULE_NAME}] 小手机已就位 🐰 v0.15.12 ｜ setExtensionPrompt:${typeof c.setExtensionPrompt === 'function' ? '✓' : '✗'} ｜ 写卡接口 writeExtensionField:${canWriteCard() ? '✓' : '✗'} ｜ 干净通道:${hasCleanChannel() ? `✓(${connProfiles().length}个配置)` : '✗'} ｜ 接管正文:${c.event_types.MESSAGE_RECEIVED ? '✓' : '✗'} ｜ 世界书接口 ${wiApi}`);
+    console.log(`[${MODULE_NAME}] 小手机已就位 🐰 v0.16.0 ｜ setExtensionPrompt:${typeof c.setExtensionPrompt === 'function' ? '✓' : '✗'} ｜ 写卡接口 writeExtensionField:${canWriteCard() ? '✓' : '✗'} ｜ 干净通道:${hasCleanChannel() ? `✓(${connProfiles().length}个配置)` : '✗'} ｜ 接管正文:${c.event_types.MESSAGE_RECEIVED ? '✓' : '✗'} ｜ 世界书接口 ${wiApi}`);
 }
 
 (function boot() {
